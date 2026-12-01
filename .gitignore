@@ -24,3 +24,4 @@ npm-login.out
 
 # advisory save locks (engine)
 *.dsh-visio.lock
+tests/_npm-login.log
