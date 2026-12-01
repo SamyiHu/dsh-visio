@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'dsh-visio'
     const POLL_MS = 2500
     // Bumped with every release: the footer shows it, so a stale bundle is obvious.
-    const CLIENT_BUILD = '1.24.9'
+    const CLIENT_BUILD = '1.24.10'
 
     // Preferences live in localStorage, which throws in private mode and when the
     // host disables storage. One guarded wrapper keeps every call site honest and

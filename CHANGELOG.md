@@ -4,6 +4,14 @@
 
 _Nothing yet._
 
+## 1.24.10 — 2026-12-01
+
+### Fixed
+
+- **README no longer hard-codes the npm version**: it said `latest = 1.24.1` long after that was
+  true. It now points at the npm page, so this cannot drift again. Documentation only — no code
+  change.
+
 ## 1.24.9 — 2026-12-01
 
 ### Added
