@@ -88,6 +88,12 @@ window.__ModuleLoader__.load({
       guideStep4Body: '直接说“画一张登录流程图”，模型调用同一个 visio 工具；顶部 Agent 开关可随时关掉。',
       guideDismiss: '不再显示',
       guideClose: '知道了',
+      tourStart: '开始引导',
+      tourNext: '下一步',
+      tourPrev: '上一步',
+      tourDone: '完成',
+      tourSkip: '跳过引导',
+      tourProgress: '第 {n} 步 / 共 4 步',
       guideShortcuts: 'Ctrl+Z 撤销 · Ctrl+Y 重做 · Ctrl+D 复制形状 · Delete 删除 · 空格+拖动 平移',
       emptyFolder: '（未选择文件夹）',
       page: '页',
@@ -266,6 +272,12 @@ window.__ModuleLoader__.load({
       guideStep4Body: 'Ask for "a login flow diagram" — the model calls the same visio tool. The Agent switch in the header turns that off.',
       guideDismiss: "Don't show again",
       guideClose: 'Got it',
+      tourStart: 'Start the tour',
+      tourNext: 'Next',
+      tourPrev: 'Back',
+      tourDone: 'Done',
+      tourSkip: 'Skip the tour',
+      tourProgress: 'Step {n} of 4',
       guideShortcuts: 'Ctrl+Z undo · Ctrl+Y redo · Ctrl+D duplicate · Delete delete · Space+drag pan',
       emptyFolder: '(no folder selected)',
       page: 'Page',
@@ -534,7 +546,7 @@ window.__ModuleLoader__.load({
 
 /* ---- inputs */
 .dshv-input{height:28px;border-radius:6px;border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);font-size:12.5px}
-.dshv-input:focus{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px}
+.dshv-input:focus{outline:2px solid var(--dshv-accent);outline-offset:-1px}
 
 /* ---- zoom toolbar */
 .dshv-zoom{right:16px;bottom:16px;gap:2px;padding:4px;border-radius:11px;background:var(--dsw-alias-bg-base);
@@ -542,7 +554,7 @@ window.__ModuleLoader__.load({
 .dshv-zbtn{min-width:32px;height:30px;border-radius:7px;font-size:15px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .dshv-zbtn:hover{background:var(--dsw-alias-bg-layer-2)}
 .dshv-zfit{min-width:64px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.02em}
-.dshv-zbtn.on{background:var(--dsw-alias-brand-primary);color:#fff}
+.dshv-zbtn.on{background:var(--dshv-accent);color:#fff}
 .dshv-toggle{width:30px;height:30px;font-size:14px;border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base)}
 .dshv-toggle.on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l2)}
 `
@@ -583,10 +595,10 @@ window.__ModuleLoader__.load({
 .dshv-field label{flex:0 0 62px;font-size:12px;color:var(--dsw-alias-label-secondary)}
 .dshv-input{flex:1;min-width:0;height:26px;padding:0 7px;border-radius:5px;border:1px solid var(--dsw-alias-border-l1);
   background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
-.dshv-input:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
+.dshv-input:focus{outline:none;border-color:var(--dshv-accent)}
 textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px;padding:7px 8px;resize:vertical;line-height:1.5}
 .dshv-check{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:6px;cursor:pointer}
-.dshv-check input{accent-color:var(--dsw-alias-brand-primary)}
+.dshv-check input{accent-color:var(--dshv-accent)}
 .dshv-miniLabel{font-size:11px;color:var(--dsw-alias-label-secondary);min-width:56px}
 .dshv-warn{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--dsw-alias-state-error)}
 .dshv-row{display:flex;gap:6px;align-items:center}
@@ -598,13 +610,13 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-files{overflow:auto;flex:1;min-height:0}
 .dshv-file{display:flex;align-items:center;gap:8px;padding:6px 12px;cursor:pointer;border-left:2px solid transparent}
 .dshv-file:hover{background:var(--dsw-alias-bg-layer-2)}
-.dshv-file.active{border-left-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}
+.dshv-file.active{border-left-color:var(--dshv-accent);background:var(--dsw-alias-bg-layer-2)}
 .dshv-fileName{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
 .dshv-fileMeta{font-size:10px;color:var(--dsw-alias-label-secondary)}
 .dshv-shapeList{overflow:auto;flex:1;min-height:0}
 .dshv-shapeRow{display:flex;align-items:center;gap:8px;padding:5px 12px;cursor:pointer;border-left:2px solid transparent}
 .dshv-shapeRow:hover{background:var(--dsw-alias-bg-layer-2)}
-.dshv-shapeRow.active{border-left-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}
+.dshv-shapeRow.active{border-left-color:var(--dshv-accent);background:var(--dsw-alias-bg-layer-2)}
 .dshv-shapeId{font:11px ui-monospace,Consolas,monospace;color:var(--dsw-alias-label-secondary);flex:0 0 24px}
 .dshv-shapeText{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dshv-shapeKind{font-size:10px;color:var(--dsw-alias-label-secondary);flex:0 0 auto}
@@ -614,7 +626,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-page{position:relative;background:transparent;box-shadow:0 8px 26px rgba(0,0,0,.16);border-radius:2px;max-width:100%}
 .dshv-page svg{display:block;width:100%;height:auto}
 .dshv-page [data-shape-id]{cursor:pointer}
-.dshv-page [data-shape-id]:hover>*:first-child{stroke:var(--dsw-alias-brand-primary);stroke-width:.024}
+.dshv-page [data-shape-id]:hover>*:first-child{stroke:var(--dshv-accent);stroke-width:.024}
 .dshv-page [data-shape-id]:hover>rect[fill="transparent"]{stroke:none}
 .dshv-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .dshv-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:40px;text-align:center;color:var(--dsw-alias-label-secondary)}
@@ -628,7 +640,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-status .dshv-statusText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dshv-status .dshv-ver{font-size:10.5px;color:var(--dsw-alias-label-secondary);opacity:.75}
 .dshv-status .ok{color:var(--dsw-alias-state-success-primary)}
-.dshv-spinner{width:11px;height:11px;border-radius:50%;border:2px solid var(--dsw-alias-border-l2);border-top-color:var(--dsw-alias-brand-primary);
+.dshv-spinner{width:11px;height:11px;border-radius:50%;border:2px solid var(--dsw-alias-border-l2);border-top-color:var(--dshv-accent);
   animation:dshv-spin .8s linear infinite;display:inline-block}
 @keyframes dshv-spin{to{transform:rotate(360deg)}}
 .dshv-overlayDialog{position:absolute;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:20}
@@ -643,7 +655,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--dsw-alias-border-l1)}
 .dshv-tab{flex:1;height:26px;border:none;border-bottom:2px solid transparent;background:none;color:var(--dsw-alias-label-secondary);
   font:inherit;font-size:12px;cursor:pointer}
-.dshv-tab.active{color:var(--dsw-alias-label-primary);border-bottom-color:var(--dsw-alias-brand-primary)}
+.dshv-tab.active{color:var(--dsw-alias-label-primary);border-bottom-color:var(--dshv-accent)}
 `
 
     /* -------------------------------------------------------------- widgets */
@@ -922,6 +934,15 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       { title: 'guideStep4', body: 'guideStep4Body' },
     ]
 
+    //: The guided tour: same four steps, each pointing at the control it talks
+    //: about (data-tour attributes in the panel markup).
+    const TOUR_STEPS = [
+      { target: 'folder', title: 'guideStep1', body: 'guideStep1Body' },
+      { target: 'files', title: 'guideStep2', body: 'guideStep2Body' },
+      { target: 'canvas', title: 'guideStep3', body: 'guideStep3Body' },
+      { target: 'agent', title: 'guideStep4', body: 'guideStep4Body' },
+    ]
+
     /* ---------------------------------------------------------------- panel */
 
     function VisioPanel(props) {
@@ -945,9 +966,36 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const [stencilOpen, setStencilOpen] = useState(false)
       const [createOpen, setCreateOpen] = useState(false)
       const [guideOpen, setGuideOpen] = useState(false)
+      // -1 = tour closed; otherwise the index into TOUR_STEPS.
+      const [tourStep, setTourStep] = useState(-1)
+      const [tourBox, setTourBox] = useState(null)
       // The onboarding card shows until the user dismisses it once (per browser).
       const [guideSeen, setGuideSeen] = useState(() => store.get(GUIDE_KEY) === 'done')
       const dismissGuide = () => { store.set(GUIDE_KEY, 'done'); setGuideSeen(true) }
+      const startTour = () => { setGuideOpen(false); setTourStep(0) }
+      const finishTour = () => { store.set(GUIDE_KEY, 'done'); setGuideSeen(true); setTourStep(-1) }
+      const tourNext = () => { if (tourStep >= TOUR_STEPS.length - 1) finishTour(); else setTourStep(tourStep + 1) }
+
+      // Spotlight geometry: the target is measured against the panel root, so the
+      // hole and the tooltip stay glued to it when the sidebar is resized.
+      useEffect(() => {
+        if (tourStep < 0) { setTourBox(null); return undefined }
+        const measure = () => {
+          const root = rootRef.current
+          const node = root && root.querySelector(`[data-tour="${TOUR_STEPS[tourStep].target}"]`)
+          if (!root || !node) { setTourBox(null); return }
+          const box = node.getBoundingClientRect()
+          const base = root.getBoundingClientRect()
+          setTourBox({
+            left: box.left - base.left, top: box.top - base.top,
+            width: box.width, height: box.height, panelHeight: base.height,
+          })
+        }
+        measure()
+        window.addEventListener('resize', measure)
+        const timer = window.setInterval(measure, 500)
+        return () => { window.removeEventListener('resize', measure); window.clearInterval(timer) }
+      }, [tourStep])
       const [treeOpen, setTreeOpen] = useState(true)
       const [inspectorOpen, setInspectorOpen] = useState(true)
       const [pane, setPane] = useState({ w: 0, h: 0 })
@@ -2642,6 +2690,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             h('button', { type: 'button',
               className: `dshv-switch${agentOn ? ' on' : ''}`,
               title: t('agentTip'),
+              'data-tour': 'agent',
               onClick: toggleAgent,
               style: { width: 'auto', padding: '0 10px', display: 'inline-flex', alignItems: 'center', gap: '6px' },
             },
@@ -2677,7 +2726,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             h(Btn, { onClick: () => setCreateOpen(true), disabled: !folder && !config?.defaultFolder }, t('newFile')))),
         h('div', { className: 'dshv-body' },
           h('div', { className: 'dshv-pane dshv-left', style: treeOpen ? undefined : { display: 'none' } },
-            h('div', { className: 'dshv-section' },
+            h('div', { className: 'dshv-section', 'data-tour': 'folder' },
               h('div', { className: 'dshv-sectionTitle' }, t('folder')),
               h('div', { className: 'dshv-row' },
                 h('input', {
@@ -2693,7 +2742,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               h('button', { type: 'button', className: `dshv-tab${tab === 'shapes' ? ' active' : ''}`, onClick: () => setTab('shapes') }, t('shapes')),
               h('button', { type: 'button', className: `dshv-tab${tab === 'pages' ? ' active' : ''}`, onClick: () => setTab('pages') }, `${t('pages')}${doc && Array.isArray(doc.pages) ? ` (${doc.pages.length})` : ''}`)),
             tab === 'pages'
-              ? h('div', { className: 'dshv-files' },
+              ? h('div', { className: 'dshv-files', 'data-tour': 'files' },
                   doc && Array.isArray(doc.pages) && doc.pages.length
                     ? doc.pages.map((page) => h('div', {
                         key: page.index,
@@ -2703,7 +2752,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                       h('div', { className: 'dshv-fileName' }, `${page.index}. ${page.name || t('page')}`),
                       h('div', { className: 'dshv-fileMeta' }, `${fmtInches(page.width)}×${fmtInches(page.height)}`)))
                     : h('div', { className: 'dshv-hint', style: { padding: 12 } }, t('noDocBody')))
-              : h('div', { className: 'dshv-shapeList' },
+              : h('div', { className: 'dshv-shapeList', 'data-tour': 'files' },
                   doc
                     ? (doc.shapes.length
                         ? doc.shapes.map((item) => h('div', {
@@ -2780,7 +2829,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                     }, h('span', { className: 'dshv-kindGlyph' }, '\u25C8'), h('span', null, master.name))))
                 : h('div', { className: 'dshv-hint', style: { marginTop: 6 } }, t('stencilHint'))) : null)),
 
-          h('div', { className: 'dshv-pane dshv-center' },
+          h('div', { className: 'dshv-pane dshv-center', 'data-tour': 'canvas' },
             nothingOpen
               ? h('div', { className: 'dshv-empty' },
                   h('div', { className: 'dshv-emptyCard' },
@@ -2791,11 +2840,14 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                       ? h('div', { className: 'dshv-guide' },
                           h('div', { className: 'dshv-guideIntro' }, t('guideIntro')),
                           h('ol', { className: 'dshv-guideList' },
-                            GUIDE_STEPS.map((step) => h('li', { key: step.title },
+                            GUIDE_STEPS.map((step, index) => h('li', { key: step.title },
+                              h('span', { className: 'dshv-guideNum' }, String(index + 1)),
                               h('span', { className: 'dshv-guideStep' },
                                 h('span', { className: 'dshv-guideStepTitle' }, t(step.title)),
                                 h('span', { className: 'dshv-guideStepBody' }, t(step.body)))))),
-                          h('button', { type: 'button', className: 'dshv-linkBtn', onClick: dismissGuide }, t('guideDismiss')))
+                          h('div', { className: 'dshv-guideActions' },
+                            h(Btn, { variant: 'primary', small: true, onClick: startTour }, t('tourStart')),
+                            h('button', { type: 'button', className: 'dshv-linkBtn', onClick: dismissGuide }, t('guideDismiss'))))
                       : null,
                     h('div', { className: 'dshv-emptyActions' },
                       h(Btn, { variant: 'primary', onClick: () => setCreateOpen(true), disabled: !folder && !config?.defaultFolder }, t('newFile')),
@@ -2919,6 +2971,34 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           h('span', { className: 'dshv-ver', title: 'client build' }, 'v' + CLIENT_BUILD),
           doc ? h('span', { className: 'dshv-badge' }, t('autosave')) : null),
 
+        tourStep >= 0
+          ? h('div', { className: 'dshv-tour' },
+              tourBox
+                ? h('div', { className: 'dshv-tourSpot', style: {
+                    left: tourBox.left - 4, top: tourBox.top - 4,
+                    width: tourBox.width + 8, height: tourBox.height + 8,
+                  } })
+                : null,
+              h('div', { className: 'dshv-tourCard', style: (() => {
+                if (!tourBox) return { left: 12, right: 12, bottom: 12 }
+                const below = tourBox.top + tourBox.height + 12
+                const fits = tourBox.panelHeight - below > 190
+                return fits
+                  ? { left: 12, width: 320, top: below }
+                  : { left: 12, width: 320, top: Math.max(12, tourBox.top - 196) }
+              })() },
+                h('div', { className: 'dshv-tourProgress' }, t('tourProgress', { n: tourStep + 1 })),
+                h('div', { className: 'dshv-tourTitle' }, t(TOUR_STEPS[tourStep].title)),
+                h('div', { className: 'dshv-tourBody' }, t(TOUR_STEPS[tourStep].body)),
+                h('div', { className: 'dshv-tourActions' },
+                  h('button', { type: 'button', className: 'dshv-linkBtn', onClick: finishTour }, t('tourSkip')),
+                  tourStep > 0
+                    ? h(Btn, { variant: 'ghost', small: true, onClick: () => setTourStep(tourStep - 1) }, t('tourPrev'))
+                    : null,
+                  h(Btn, { variant: 'primary', small: true, onClick: tourNext },
+                    tourStep === TOUR_STEPS.length - 1 ? t('tourDone') : t('tourNext')))))
+          : null,
+
         createOpen
           ? h(CreateDialog, {
               t,
@@ -2949,6 +3029,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               t,
               onClose: () => setGuideOpen(false),
               onDismiss: () => { dismissGuide(); setGuideOpen(false) },
+              onStart: startTour,
             })
           : null)
     }
@@ -3167,7 +3248,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
      * The onboarding dialog: the same four steps as the empty-state card, plus the
      * shortcuts, reachable at any time from the "?" button in the header.
      */
-    function GuideDialog({ t, onClose, onDismiss }) {
+    function GuideDialog({ t, onClose, onDismiss, onStart }) {
       return h('div', { className: 'dshv-overlayDialog', onMouseDown: (e) => { if (e.target === e.currentTarget) onClose() } },
         h('div', { className: 'dshv-dialog dshv-guideDialog' },
           h('h3', null, t('guideTitle')),
@@ -3181,7 +3262,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           h('div', { className: 'dshv-shortcuts' }, t('guideShortcuts')),
           h('div', { className: 'dshv-dialogActions' },
             h(Btn, { variant: 'ghost', onClick: onDismiss }, t('guideDismiss')),
-            h(Btn, { variant: 'primary', onClick: onClose }, t('guideClose')))))
+            h(Btn, { variant: 'primary', onClick: onStart }, t('tourStart')))))
     }
 
     function CreateDialog({ t, initialFolder, pickFolder, onCancel, onCreate, error }) {
@@ -3246,6 +3327,12 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 
     const CSS_REFRESH = `
 /* ---- visual refresh: quieter chrome, one primary action, calmer list ---- */
+/* DSH's brand primary is a NEUTRAL (near-black in light mode, near-white in
+   dark), so anything that should stay blue must use the link token.  One local
+   alias keeps that decision in a single place. */
+.dshv-root{position:relative;--dshv-accent:var(--dsw-alias-link, #4176E6);
+  --dshv-accent-soft:color-mix(in srgb, var(--dshv-accent) 12%, transparent);
+  --dshv-accent-line:color-mix(in srgb, var(--dshv-accent) 35%, transparent)}
 .dshv-head{height:48px;padding:0 14px;gap:12px;background:var(--dsw-alias-bg-layer-1);
   border-bottom:1px solid var(--dsw-alias-border-l1)}
 .dshv-title{font-size:13px;font-weight:600;line-height:1.25}
@@ -3264,15 +3351,12 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary);
   font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap}
 .dshv-switch .dshv-dot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-border-l2)}
-.dshv-switch.on{border-color:var(--dsw-alias-brand-primary);background:rgba(47,111,191,.10);color:var(--dsw-alias-brand-primary)}
-.dshv-switch.on{border-color:color-mix(in srgb, var(--dsw-alias-brand-primary) 40%, transparent);
-  background:color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent)}
-.dshv-switch.on .dshv-dot{background:var(--dsw-alias-brand-primary)}
+.dshv-switch.on{border-color:var(--dshv-accent-line);background:var(--dshv-accent-soft);color:var(--dshv-accent)}
+.dshv-switch.on .dshv-dot{background:var(--dshv-accent)}
 .dshv-switch:hover{background:var(--dsw-alias-bg-layer-2)}
 /* list rows: tint instead of a solid blue block, so the tree stays readable */
-.dshv-file.active{background:rgba(47,111,191,.12);color:var(--dsw-alias-label-primary);
-  box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary)}
-.dshv-file.active{background:color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent)}
+.dshv-file.active{background:var(--dshv-accent-soft);color:var(--dsw-alias-label-primary);
+  box-shadow:inset 2px 0 0 var(--dshv-accent)}
 .dshv-file.active .dshv-fileMeta{color:var(--dsw-alias-label-secondary)}
 .dshv-sectionTitle{font-size:10.5px;letter-spacing:.08em;margin-bottom:8px}
 .dshv-field{margin-bottom:8px}
@@ -3292,9 +3376,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   padding:30px 28px 24px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;
   background:var(--dsw-alias-bg-layer-1);box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.05)}
 .dshv-emptyIcon{display:flex;align-items:center;justify-content:center;width:58px;height:58px;
-  border-radius:16px;margin-bottom:14px;color:var(--dsw-alias-brand-primary);
-  background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);
-  border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent)}
+  border-radius:16px;margin-bottom:14px;color:var(--dshv-accent);
+  background:var(--dshv-accent-soft);
+  border:1px solid var(--dshv-accent-line)}
 .dshv-empty h2{font-size:16px;font-weight:600;color:var(--dsw-alias-label-primary);margin:0 0 6px}
 .dshv-empty p{margin:0;max-width:340px;font-size:12px;line-height:1.65}
 .dshv-emptyActions{display:flex;align-items:center;gap:8px;margin-top:18px}
@@ -3315,17 +3399,33 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-guideList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
 .dshv-guideList li{display:flex;gap:9px;align-items:flex-start}
 .dshv-guideNum{display:flex;align-items:center;justify-content:center;width:18px;height:18px;flex:0 0 18px;
-  border-radius:50%;font-size:10.5px;font-weight:600;color:var(--dsw-alias-brand-primary);
-  background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)}
+  border-radius:50%;font-size:10.5px;font-weight:600;color:var(--dshv-accent);
+  background:var(--dshv-accent-soft)}
 .dshv-guideStep{display:flex;flex-direction:column;gap:2px;min-width:0}
 .dshv-guideStepTitle{font-size:12px;font-weight:600;line-height:1.3;color:var(--dsw-alias-label-primary)}
 .dshv-guideStepBody{font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-secondary)}
 .dshv-linkBtn{margin-top:10px;padding:0;border:0;background:none;font:inherit;font-size:11px;
-  cursor:pointer;color:var(--dsw-alias-brand-primary);text-decoration:underline;text-underline-offset:2px}
+  cursor:pointer;color:var(--dshv-accent);text-decoration:underline;text-underline-offset:2px}
 .dshv-guideDialog{width:470px}
 .dshv-guideDialog h3{margin:0 0 6px}
 .dshv-shortcuts{margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);
   font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
+.dshv-guideActions{display:flex;align-items:center;gap:12px;margin-top:12px}
+.dshv-guideActions .dshv-linkBtn{margin-top:0}
+
+/* ---- guided tour: a spotlight over the control each step talks about ---- */
+.dshv-tour{position:absolute;inset:0;z-index:40}
+.dshv-tourSpot{position:absolute;border-radius:8px;border:2px solid var(--dshv-accent);
+  box-shadow:0 0 0 9999px rgba(9,11,16,.45);pointer-events:none;transition:all .18s ease}
+.dshv-tourCard{position:absolute;box-sizing:border-box;max-width:calc(100% - 24px);padding:12px 14px;
+  border-radius:10px;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);
+  box-shadow:0 18px 40px rgba(0,0,0,.24)}
+.dshv-tourProgress{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--dshv-accent);margin-bottom:4px}
+.dshv-tourTitle{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);margin-bottom:4px}
+.dshv-tourBody{font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-secondary)}
+.dshv-tourActions{display:flex;align-items:center;gap:8px;margin-top:12px}
+.dshv-tourActions .dshv-linkBtn{margin-top:0;margin-right:auto}
 
 /* ---- inspector: sticky shape header, two-column numbers, segmented pickers ---- */
 .dshv-right{scrollbar-gutter:stable}
@@ -3333,8 +3433,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-inspHead{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:9px;padding:10px 12px;
   background:var(--dsw-alias-bg-layer-1);border-bottom:1px solid var(--dsw-alias-border-l1)}
 .dshv-inspBadge{display:flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 30px;
-  border-radius:8px;font-size:15px;color:var(--dsw-alias-brand-primary);
-  background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}
+  border-radius:8px;font-size:15px;color:var(--dshv-accent);background:var(--dshv-accent-soft)}
 .dshv-inspTitleWrap{flex:1;min-width:0}
 .dshv-inspTitle{font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3377,12 +3476,16 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-dangerRow .dshv-hint{max-width:165px}
 `;
     const CSS_FLOAT = `
+/* the floating window and its orb sit outside .dshv-root: same accent alias here */
+.dshv-float,.dshv-fab{--dshv-accent:var(--dsw-alias-link, #4176E6);
+  --dshv-accent-soft:color-mix(in srgb, var(--dshv-accent) 12%, transparent);
+  --dshv-accent-line:color-mix(in srgb, var(--dshv-accent) 35%, transparent)}
 .dshv-fab{pointer-events:auto;position:fixed;z-index:2147482000;display:flex;align-items:center;gap:8px;
   padding:8px 13px;border-radius:999px;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);
   border:1px solid var(--dsw-alias-border-l2);box-shadow:0 8px 22px rgba(0,0,0,.18);cursor:pointer;font-size:12px;
   font-weight:600;font-family:inherit;user-select:none}
-.dshv-fab:hover{border-color:var(--dsw-alias-brand-primary)}
-.dshv-fab.active{background:var(--dsw-alias-brand-primary);color:#fff;border-color:transparent}
+.dshv-fab:hover{border-color:var(--dshv-accent)}
+.dshv-fab.active{background:var(--dshv-accent);color:#fff;border-color:transparent}
 .dshv-float{pointer-events:auto;position:fixed;z-index:2147482100;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);
   border:1px solid var(--dsw-alias-border-l2);border-radius:12px;overflow:hidden;
   box-shadow:0 24px 60px rgba(0,0,0,.26), 0 2px 8px rgba(0,0,0,.12)}
@@ -3401,12 +3504,12 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   color:var(--dsw-alias-label-secondary);opacity:0;cursor:move;user-select:none;touch-action:none;
   border-radius:0 6px 6px 0;transition:opacity .12s ease}
 .dshv-float:hover .dshv-floatMove{opacity:.6}
-.dshv-floatMove:hover{opacity:1;background:var(--dsw-alias-brand-primary)}
+.dshv-floatMove:hover{opacity:1;background:var(--dshv-accent)}
 .dshv-floatGrip{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;
   background:linear-gradient(135deg, transparent 50%, var(--dsw-alias-border-l2) 50%)}
 .dshv-svgHost [data-shape-id]{cursor:move}
 .dshv-svgHost .dshv-portDot:hover{fill:#1B4F8F;r:.095}
-.dshv-svgHost [data-shape-id].dshv-dropTarget>*:first-child{stroke:var(--dsw-alias-brand-primary);stroke-width:.028}
+.dshv-svgHost [data-shape-id].dshv-dropTarget>*:first-child{stroke:var(--dshv-accent);stroke-width:.028}
 .dshv-hand .dshv-svgHost [data-shape-id],.dshv-hand .dshv-svgHost{cursor:grab}
 /* The toolbar lives in its own row under the canvas instead of floating over the
    page: a floating bar sat on the drawing and could swallow clicks meant for a
@@ -3418,7 +3521,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-zbtn{min-width:28px;height:26px;padding:0 8px;border:0;border-radius:6px;background:transparent;cursor:pointer;
   color:var(--dsw-alias-label-primary);font-size:12px;font-family:inherit}
 .dshv-zbtn:hover{background:var(--dsw-alias-bg-layer-1)}
-.dshv-zbtn.on{background:var(--dsw-alias-brand-primary);color:#fff}
+.dshv-zbtn.on{background:var(--dshv-accent);color:#fff}
 .dshv-zfit{min-width:52px}
 .dshv-kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}
 .dshv-fold{display:flex;align-items:center;gap:5px;width:100%;border:none;background:none;padding:0;cursor:pointer;font-family:inherit;text-align:left}
@@ -3426,9 +3529,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-kind{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:7px;
   border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);cursor:pointer;
   color:var(--dsw-alias-label-secondary);font-size:10.5px;font-family:inherit;line-height:1.1}
-.dshv-kind:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
+.dshv-kind:hover:not(:disabled){border-color:var(--dshv-accent);color:var(--dsw-alias-label-primary)}
 .dshv-kind:disabled{opacity:.45;cursor:default}
-.dshv-kind.on{border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary)}
+.dshv-kind.on{border-color:var(--dshv-accent);background:var(--dshv-accent-soft);color:var(--dsw-alias-brand-primary)}
 .dshv-kindGlyph{font-size:15px;line-height:1;color:var(--dsw-alias-label-primary)}
 .dshv-dragtip{position:absolute;pointer-events:none;z-index:6;padding:3px 8px;border-radius:6px;
   background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);font-size:11px;

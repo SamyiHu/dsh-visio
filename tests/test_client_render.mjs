@@ -133,6 +133,13 @@ assert.equal(findAll(empty, (n) => n.props?.className === 'dshv-guideStep').leng
   'onboarding card should carry four steps')
 assert.equal(findAll(empty, (n) => n.type === 'button' && n.props?.title === 'guideOpen').length, 1,
   'header "?" button for the guide missing')
+// The card starts the guided tour, and every tour step has a target in the markup
+const tourStart = findAll(empty, (n) => n.type === 'button' && String(n.props?.children || '').includes('tourStart'))
+assert.equal(tourStart.length, 1, 'onboarding card should offer the guided tour')
+for (const target of ['folder', 'files', 'canvas', 'agent']) {
+  assert.equal(findAll(empty, (n) => n.props?.['data-tour'] === target).length, 1,
+    'tour target missing: ' + target)
+}
 
 // ---- 2. loaded drawing + inspector ---------------------------------------
 const state = {

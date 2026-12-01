@@ -54,6 +54,8 @@ Select a connector to change its end directions and line style:
 
 ## Five-minute tour
 
+> Illustrated walkthrough (Chinese): [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md).
+
 The first time you open the panel, the empty canvas carries a four-step card; the **?**
 button in the header reopens it at any time ("Don't show again" only hides the card).
 

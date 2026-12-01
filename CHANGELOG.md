@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Guided tour**: the first-run card now has a **Start the tour** button that walks the
+  four steps with a spotlight over the folder box, the file list, the canvas and the Agent
+  switch (skippable, remembered per browser, re-openable from the header "?").
+- **Accent colour fixed**: DSH\'s `brand-primary` is a neutral (near-black in light mode,
+  near-white in dark), so every "blue" accent rendered black. The panel now routes accents
+  through `--dsw-alias-link` (DeepSeek blue #4176E6) via one `--dshv-accent` alias: step
+  numbers, Agent switch, focus rings, tab underline, selection rails, spinner, chips.
+- **`docs/GETTING-STARTED.md`**: ten-minute tutorial with real panel screenshots
+  (`docs/guide-empty.png`, `docs/guide-tour.png`), and a `tests/make_live_panel.mjs` harness
+  that boots the real panel in a browser for that kind of visual check.
 - **PNG export now paints the panel's SVG**: `engine/svg_raster.py` was a regex matcher that
   silently dropped `<g transform>` (rotated shapes exported upright), `<line>` (every 1D
   connector vanished) and resized arrow heads by guessing. It is now a small SVG interpreter
