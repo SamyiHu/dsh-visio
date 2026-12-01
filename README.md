@@ -61,7 +61,7 @@
 | 组件 | 内容 |
 |---|---|
 | `Visio 图纸`（local-visio） | 面板：画布、属性检查器、标签、悬浮球、`/dsh-visio/*` 路由 |
-| `dsh-visio/tools`（local-visio-tools） | 四个分组工具 `visio_view` / `visio_draw` / `visio_connect` / `visio_export` |
+| **Visio 工具**（`dsh-visio/tools`） | 四个分组工具 `visio_view` / `visio_draw` / `visio_connect` / `visio_export` |
 
 两行共享同一个开关：面板头部的 Agent 开关写 `~/.dsh/visio-agent.json`，工具行订阅同一个事件总线，立刻注册/注销工具。
 

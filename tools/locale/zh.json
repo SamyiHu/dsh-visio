@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Visio 工具",
+    "description": "给 Agent 的四个分组工具：visio_view（查看/审查）、visio_draw（画图与修改）、visio_connect（连线与走线）、visio_export（导出与快照），和面板共用同一套引擎。"
+  }
+}

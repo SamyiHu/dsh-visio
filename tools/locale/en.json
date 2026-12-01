@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Visio tools",
+    "description": "Four grouped tools for the agent: visio_view (inspect and audit), visio_draw (create and edit), visio_connect (connectors and routing) and visio_export (rendering), on the same engine as the panel."
+  }
+}

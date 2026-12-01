@@ -89,6 +89,19 @@ for (const file of runtime) {
   if (!covered) fail('package.json files[] does not publish ' + file)
 }
 
+// 5. the tools row keeps its display name (DSH reads <specifier>/locale/<lang>.json)
+for (const lang of ['zh', 'en']) {
+  const file = join(ROOT, 'tools', 'locale', lang + '.json')
+  let meta
+  try {
+    meta = JSON.parse(readFileSync(file, 'utf8')).meta
+  } catch {
+    fail('tools/locale/' + lang + '.json is missing — the plugin page would show the raw module id')
+  }
+  if (meta && (!meta.title || !meta.description)) fail('tools/locale/' + lang + '.json needs meta.title and meta.description')
+}
+if (!pkg.exports['./tools/locale/*.json']) fail('package.json must export ./tools/locale/*.json for the row metadata')
+
 if (failures.length) {
   console.error('check failed (' + failures.length + '):')
   for (const message of failures) console.error('  - ' + message)

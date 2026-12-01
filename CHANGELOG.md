@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The tools row has a name in the plugin page**: DSH reads a row's display metadata from
+  `<specifier>/locale/<lang>.json` (`meta.title` / `meta.description`), so the tools row showed
+  the raw module id `dsh-visio/tools` with an empty description. It now ships
+  `tools/locale/{zh,en}.json` and exports them — the page reads "Visio 工具" with a summary of
+  the four grouped tools.
 - **README refreshed for the new UI**: screenshots are now real captures of the current panel
   (drawing + inspector, tabs, floating canvas, first-run guide) laid out like the showcase
   table, and the known-issues list is six short lines instead of a page.

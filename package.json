@@ -8,7 +8,8 @@
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
-    "./tools": "./tools/index.js"
+    "./tools": "./tools/index.js",
+    "./tools/locale/*.json": "./tools/locale/*.json"
   },
   "files": [
     "index.js",
@@ -23,7 +24,8 @@
     "tests/test_engine.py",
     "README.md",
     "README.en.md",
-    "tools/*.js"
+    "tools/*.js",
+    "tools/locale/*.json"
   ],
   "engines": {
     "node": ">=18",
