@@ -293,7 +293,15 @@ try {
 let bad = 0
 for (const [ok, name, message] of results) {
   console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : '  <- ' + message))
+  // Surface the failure as a GitHub annotation: the step log is not readable from
+  // outside CI, the check-run annotations are.
+  if (!ok && process.env.GITHUB_ACTIONS) {
+    console.log('::error title=user scenario::' + name + ' <- ' + String(message).replace(/\r?\n/g, ' '))
+  }
   bad += ok ? 0 : 1
+}
+if (process.env.GITHUB_ACTIONS) {
+  console.log('::notice::user scenarios: ' + (results.length - bad) + '/' + results.length + ' ok on ' + process.platform)
 }
 console.log('')
 console.log(results.length - bad + '/' + results.length + ' scenarios ok')
