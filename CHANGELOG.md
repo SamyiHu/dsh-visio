@@ -4,6 +4,16 @@
 
 _Nothing yet._
 
+## 1.24.5 — 2026-12-01
+
+### Fixed
+
+- **Masters written by name resolve again**: some generators (and Visio itself in a few paths)
+  write `Master="Process"` instead of the numeric id, so every such shape fell back to an empty
+  outline. Master lookup now tries the id first and then NameU, case-insensitively — on a real
+  drawing that is 5 of 17 master instances recovered (the other 12 are connector masters, which
+  are routed from their endpoints and legitimately carry no geometry).
+
 ## 1.24.4 — 2026-12-01
 
 ### Fixed

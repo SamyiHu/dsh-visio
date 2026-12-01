@@ -2178,6 +2178,19 @@ class Vsdx:
             "variants": v0,
         }
 
+    def _master_key(self, master_id):
+        """Master lookup by numeric id, then by NameU — some generators write
+        Master="Process" instead of the numeric id, and both must resolve."""
+        masters = self.masters()
+        key = str(master_id or "").strip()
+        if key in masters:
+            return key
+        lowered = key.lower()
+        for mid, meta in masters.items():
+            if str(meta.get("name") or "").strip().lower() == lowered:
+                return mid
+        return None
+
     def _master_geometry(self, master_id):
         """Every shape of a master, as 0..1 fractions of the master's own box.
 
@@ -2189,7 +2202,8 @@ class Vsdx:
         master's shapes sit.
         """
         try:
-            meta = self.masters().get(str(master_id))
+            key = self._master_key(master_id)
+            meta = self.masters().get(key) if key else None
             if not meta or not meta.get("part"):
                 return None
             root = self._xml(meta["part"])

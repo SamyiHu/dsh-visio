@@ -246,5 +246,16 @@ class MasterInstanceTests(unittest.TestCase):
         self.assertIn("<path", svg)
 
 
+class MasterKeyTests(unittest.TestCase):
+    def test_master_lookup_accepts_a_name(self):
+        """Real files write Master="Process" instead of the numeric id."""
+        doc = Vsdx.__new__(Vsdx)
+        doc.masters = lambda: {"2": {"id": "2", "name": "Dynamic connector", "part": "visio/masters/master1.xml"}}
+        self.assertEqual(doc._master_key("2"), "2")
+        self.assertEqual(doc._master_key("Dynamic connector"), "2")
+        self.assertEqual(doc._master_key("dynamic CONNECTOR"), "2")
+        self.assertIsNone(doc._master_key("Process"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
