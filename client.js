@@ -82,6 +82,8 @@ window.__ModuleLoader__.load({
       noDocTitle: '还没有打开图纸',
       noDocBody: '从左侧选择一个 .vsdx，或者新建一张空白图纸。预览、修改和保存都在这里完成，不需要安装 Visio。',
       tabClose: '关闭标签',
+      folderMissing: '这个目录不存在了，换一个目录或点「…」重新选择',
+      inspectorNeedsDoc: '先打开一张图纸',
       followOn: '跟随 Agent 目录',
       followOff: '手动目录',
       followTip: '默认使用 Agent 当前的工作目录，模型刚生成的图纸会直接出现在列表里；手动选目录后改为手动模式',
@@ -273,6 +275,8 @@ window.__ModuleLoader__.load({
       noDocTitle: 'No drawing open',
       noDocBody: 'Pick a .vsdx on the left, or create a blank drawing. Preview, edits and saves all happen here — Visio is not required.',
       tabClose: 'Close tab',
+      folderMissing: 'That folder is gone — pick another one with …',
+      inspectorNeedsDoc: 'Open a drawing first',
       followOn: 'Following agent folder',
       followOff: 'Manual folder',
       followTip: 'Uses the agent\'s working directory, so a drawing the model just made is already listed. Picking a folder switches to manual.',
@@ -577,7 +581,7 @@ window.__ModuleLoader__.load({
 `
 
     const CSS = `
-.dshv-root{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);outline:none;
+.dshv-root{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);outline:none;
   font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;font-size:13px;line-height:1.45}
 .dshv-head{display:flex;align-items:center;gap:10px;padding:12px 16px 10px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:0 0 auto}
 .dshv-headText{min-width:0;flex:1}
@@ -1167,18 +1171,32 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         setFilesError('')
         try {
           const result = await postJson(`${ROUTE}/op`, { action: 'list', dir: target })
-          setFiles(result.files || [])
+          const listed = result.files || []
+          setFiles(listed)
           const next = result.dir || target
+          // The listing is the truth for files inside this folder: a tab whose
+          // file is gone (moved, deleted, another machine) would only fail later.
+          const available = new Set(listed.map((file) => file.path))
+          setTabs((list) => {
+            const kept = list.filter((tab) => {
+              const cut = Math.max(tab.path.lastIndexOf('\\'), tab.path.lastIndexOf('/'))
+              const parent = cut > 0 ? tab.path.slice(0, cut) : tab.path
+              return parent.toLowerCase() !== next.replace(/[\\/]+$/, '').toLowerCase() || available.has(tab.path)
+            })
+            if (kept.length !== list.length) store.set(TABS_KEY, JSON.stringify(kept))
+            return kept
+          })
           setFolder(next)
           setFolderDraft(next)
           store.set(FOLDER_KEY, next)
         } catch (err) {
+          const message = err instanceof Error ? err.message : String(err)
           setFiles([])
-          setFilesError(err instanceof Error ? err.message : String(err))
+          setFilesError(/folder not found/i.test(message) ? t('folderMissing') : message)
         } finally {
           setFilesBusy(false)
         }
-      }, [])
+      }, [t])
 
       useEffect(() => {
         let cancelled = false
@@ -1341,10 +1359,13 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         last = store.get(TABS_ACTIVE, '') || store.get(LAST_DOC)
         if (last) {
           Promise.resolve(openFile(last, 1)).catch(() => {
-            // The remembered file was moved or deleted: forget it instead of
-            // leaving a red error pinned to the status bar.
+            // The remembered file was moved or deleted: forget the tab as well as
+            // the path, so the panel does not come back pointing at nothing.
             store.drop(LAST_DOC)
             setError('')
+            closeTab(last)
+              .catch(() => {})
+              .finally(() => setError(''))
           })
         }
       }, [doc, openFile])
@@ -2815,8 +2836,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               onClick: () => setTreeOpen((value) => !value),
             }, '☰'),
             h('button', { type: 'button',
-              className: `dshv-toggle${inspectorOpen ? ' on' : ''}`,
-              title: t('toggleInspector'),
+              className: 'dshv-toggle' + (inspectorOpen && doc ? ' on' : ''),
+              title: doc ? t('toggleInspector') : t('inspectorNeedsDoc'),
+              disabled: !doc,
               onClick: () => setInspectorOpen((value) => !value),
             }, '▤'),
             h('span', { className: 'dshv-sep' }),
@@ -3087,7 +3109,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                       onClick: () => setShowGrid((v) => !v),
                     }, '▦'))))),
 
-          h('div', { className: 'dshv-pane dshv-right', style: inspectorOpen ? undefined : { display: 'none' } },
+          h('div', { className: 'dshv-pane dshv-right', style: inspectorOpen && doc ? undefined : { display: 'none' } },
             detail
               ? h(ShapeInspector, {
                   t,

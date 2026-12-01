@@ -99,5 +99,28 @@ class TextLayoutTests(unittest.TestCase):
         self.assertGreater(bottom_y - top_y, 0.2, "VerticalAlign is ignored")
 
 
+    def test_latin_text_breaks_at_spaces(self):
+        """A long English caption must never be chopped mid-word."""
+        doc, _ = self._shape("words")
+        lines = [line for _x, _y, line in text_lines(doc.to_svg(1, interactive=False))]
+        self.assertGreater(len(lines), 1, "the caption should have wrapped")
+        for line in lines[:-1]:
+            self.assertFalse(line.rstrip().endswith("cre"), "a word was cut mid-token: %r" % (line,))
+            # every but the last line ends on a word boundary the sentence has
+            self.assertTrue(line.rstrip() and LONG.startswith(line.rstrip()[:12]), line)
+
+    def test_real_metrics_replace_the_0_55em_guess(self):
+        """Wide and narrow glyphs must not wrap the same way any more."""
+        import text_metrics
+        if not text_metrics.has_metrics():
+            self.skipTest("Pillow/fonts unavailable")
+        wide, _ = self._shape("wide", text="WWWWWWWWWWWWWWWW")
+        narrow, _ = self._shape("narrow", text="iiiiiiiiiiiiiiii")
+        wide_lines = len(text_lines(wide.to_svg(1, interactive=False)))
+        narrow_lines = len(text_lines(narrow.to_svg(1, interactive=False)))
+        self.assertGreater(wide_lines, narrow_lines,
+                           "text metrics are not being used for wrapping")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

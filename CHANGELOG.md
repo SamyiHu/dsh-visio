@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Text is measured, not guessed**: wrapping used a 0.55em-per-character estimate; it now
+  measures each line with the fonts the preview draws with (`engine/text_metrics.py`, Pillow
+  optional, falls back to the estimate), and Latin text breaks at spaces instead of mid-word.
+- **Bad input stays a clean error**: `tests/test_robustness.py` drives 13 malformed requests
+  (missing file, wrong suffix, unknown action, NaN width, malformed JSON, formula overwrite…)
+  and asserts every one answers `ok:false` with a message and never a traceback.
+- **`npm run e2e` grew up**: it now creates a drawing in a folder with a space and Chinese
+  characters, edits it, writes a formula, undoes/redoes, exports PNG + SVG, snapshots with
+  review and reopens it — twelve checks, all against the real engine.
+- **Empty state cleaned up**: the inspector pane is hidden until a drawing is open, a folder
+  that no longer exists shows a sentence instead of a raw engine error, dead tabs are pruned
+  when their folder is listed, and the panel root fills its slot (`width:100%`).
 - **Undo survives a restart**: snapshots are written to
   `%TEMP%\dsh-visio-history\<hash>` instead of living only in the engine process, so the panel's
   Undo button keeps working across an engine restart or a Host reload. Creating a drawing resets

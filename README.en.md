@@ -186,8 +186,10 @@ The published package ships `tests/`, so the suite can run straight from `node_m
 
 ## Limitations
 
-- **The preview is an SVG approximation**: text wraps on estimated widths (no font metrics);
-  skew transforms have no ShapeSheet cell and are not implemented.
+- **The preview is an SVG approximation**: text now wraps on real font metrics
+  (`engine/text_metrics.py`, Latin breaks at spaces), but line spacing and word-breaking still
+  differ from Visio's layout engine; skew transforms have no ShapeSheet cell and are not
+  implemented.
 - **PNG export paints the same SVG as the panel**; the only difference is fonts (DejaVu is
   wider than Segoe UI / Microsoft YaHei when those are missing).
 - **The undo stack is persisted** (`%TEMP%\dsh-visio-history\<hash>`, 25 steps) and survives a

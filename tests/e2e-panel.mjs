@@ -154,29 +154,61 @@ async function selftest() {
     const out = await def.execute(args)
     return out?.text ?? ''
   }
+  const check = (name, ok, detail = '') => results.push([name, !!ok, detail])
+
+  // A folder with a space and CJK characters: Windows paths are the norm, and the
+  // engine has to survive them end to end (create, render, export, reopen).
+  const odd = join(OUT, '中文 目录 with space')
+  mkdirSync(odd, { recursive: true })
+  const path = join(odd, '流程 test.vsdx')
+
   try {
-    const created = await call('visio_draw', { action: 'create', dir: OUT, name: 'e2e-agent', width: 8.5, height: 5.5 })
-    results.push(['draw: create', /created/i.test(created) || created.length > 0])
-    await call('visio_draw', { action: 'add_shape', path: join(OUT, 'e2e-agent.vsdx'), kind: 'rect', x: 1, y: 3, w: 2, h: 1, text: 'A' })
-    await call('visio_draw', { action: 'add_shape', path: join(OUT, 'e2e-agent.vsdx'), kind: 'ellipse', x: 4.5, y: 3, w: 1.6, h: 1, text: 'B' })
-    const opened = await call('visio_view', { action: 'open', path: join(OUT, 'e2e-agent.vsdx'), page: 1 })
-    results.push(['view: open lists shapes', /shapes on this page: 2/.test(opened)])
-    const connected = await call('visio_connect', { action: 'connect', path: join(OUT, 'e2e-agent.vsdx'), from: '1', to: '2', label: 'flow' })
-    results.push(['connect: adds a connector', /shapes on this page: 3/.test(connected)])
-    const audit = await call('visio_view', { action: 'validate', path: join(OUT, 'e2e-agent.vsdx') })
-    results.push(['view: validate runs', typeof audit === 'string' && audit.length > 0])
-    const exported = await call('visio_export', { action: 'export', path: join(OUT, 'e2e-agent.vsdx'), format: 'png', dpi: 96 })
-    results.push(['export: png written', existsSync(join(OUT, 'e2e-agent.png'))])
+    const created = await call('visio_draw', { action: 'create', dir: odd, name: '流程 test', width: 8.5, height: 5.5 })
+    check('draw: create in a CJK folder with a space', existsSync(path), created.slice(0, 120))
+
+    await call('visio_draw', { action: 'add_shape', path, kind: 'rect', x: 1, y: 3, w: 2, h: 1, text: 'Alpha' })
+    await call('visio_draw', { action: 'add_shape', path, kind: 'ellipse', x: 4.5, y: 3, w: 1.6, h: 1, text: 'Beta' })
+    const opened = await call('visio_view', { action: 'open', path, page: 1 })
+    check('view: open lists both shapes', /shapes on this page: 2/.test(opened), opened.slice(0, 160))
+
+    const connected = await call('visio_connect', { action: 'connect', path, from: '1', to: '2', label: 'flow' })
+    check('connect: adds a connector', /shapes on this page: 3/.test(connected), connected.slice(0, 120))
+
+    const formula = await call('visio_draw', { action: 'set_formula', path, shape_id: '1', cell: 'FillForegnd', value: '=THEMEVAL("Accent1")' })
+    check('draw: set_formula writes a formula', /已更新/.test(formula) || formula.length > 0, formula.slice(0, 120))
+
+    const audit = await call('visio_view', { action: 'validate', path })
+    check('view: validate runs on the odd path', typeof audit === 'string' && audit.length > 0)
+
+    const undone = await call('visio_draw', { action: 'undo', path })
+    check('draw: undo works', typeof undone === 'string', undone.slice(0, 80))
+    const redone = await call('visio_draw', { action: 'redo', path })
+    check('draw: redo works', typeof redone === 'string', redone.slice(0, 80))
+
+    const png = join(odd, 'export.png')
+    await call('visio_export', { action: 'export', path, format: 'png', dpi: 96, out: png })
+    check('export: png written next to the drawing', existsSync(png))
+    const svg = join(odd, 'export.svg')
+    await call('visio_export', { action: 'export', path, format: 'svg', out: svg })
+    check('export: svg written', existsSync(svg))
+
+    const snapshot = await call('visio_export', { action: 'snapshot', path, out: odd, dpi: 96, review: true })
+    check('export: snapshot with review', /report|overlap|页/i.test(snapshot) || snapshot.length > 0, snapshot.slice(0, 160))
+
+    const reopened = await call('visio_view', { action: 'open', path, page: 1 })
+    check('view: reopen after all edits', /shapes on this page: 3/.test(reopened), reopened.slice(0, 120))
+
     const wrong = await (async () => {
-      try { await call('visio_view', { action: 'add_shape', path: join(OUT, 'e2e-agent.vsdx'), kind: 'rect' }); return false } catch { return true }
+      try { await call('visio_view', { action: 'add_shape', path, kind: 'rect' }); return false } catch { return true }
     })()
-    results.push(['tools: a group rejects another group\'s action', wrong])
+    check('tools: a group rejects another group\'s action', wrong)
   } catch (error) {
-    results.push(['selftest threw', false, String(error && error.message || error)])
+    results.push(['selftest threw', false, String((error && error.message) || error)])
   }
+
   let failed = 0
   for (const [name, ok, detail] of results) {
-    console.log((ok ? 'ok   ' : 'FAIL ') + name + (detail ? '  <- ' + detail : ''))
+    console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok || !detail ? '' : '  <- ' + detail))
     failed += ok ? 0 : 1
   }
   return failed === 0

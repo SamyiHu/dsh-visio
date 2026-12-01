@@ -3120,17 +3120,27 @@ def route_page(shapes):
 
 
 def _text_em(text: str) -> float:
-    """Rough advance width of a line, in em (CJK = 1em, Latin ~0.55em)."""
-    total = 0.0
-    for ch in text:
-        code = ord(ch)
-        if code >= 0x2E80 or 0xFF00 <= code <= 0xFF60:
-            total += 1.0
-        elif ch == " ":
-            total += 0.28
-        else:
-            total += 0.55
-    return total or 1.0
+    """Advance width of a line in em, measured with the fonts the preview uses.
+
+    text_metrics falls back to a per-character estimate when Pillow (or the font)
+    is missing, so this never throws on a bare Python install.
+    """
+    if not text:
+        return 1.0
+    try:
+        import text_metrics
+        return text_metrics.text_em(text)
+    except Exception:
+        total = 0.0
+        for ch in text:
+            code = ord(ch)
+            if code >= 0x2E80 or 0xFF00 <= code <= 0xFF60:
+                total += 1.0
+            elif ch == " ":
+                total += 0.28
+            else:
+                total += 0.55
+        return total or 1.0
 
 
 def _tostring(root) -> bytes:
