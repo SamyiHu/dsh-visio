@@ -3453,6 +3453,17 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 
     const FLOAT_GEOM = 'dsh-visio.float.geom.v2'
 
+    /** First-open size: wide enough for tree + canvas + inspector, and for the
+     *  onboarding card to breathe (it used to be 66% of the viewport, which
+     *  squeezed that card into an unreadable column). */
+    function defaultFloatGeom() {
+      const vw = window.innerWidth || 1280
+      const vh = window.innerHeight || 800
+      const w = Math.min(1560, Math.max(980, Math.round(vw * 0.78)))
+      const h = Math.min(1000, Math.max(640, Math.round(vh * 0.86)))
+      return { x: Math.max(12, vw - w - 16), y: 56, w, h }
+    }
+
     const CSS_REFRESH = `
 /* ---- visual refresh: quieter chrome, one primary action, calmer list ---- */
 /* DSH's brand primary is a NEUTRAL (near-black in light mode, near-white in
@@ -3514,7 +3525,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 /* ---- empty state: a real landing card instead of centred body copy ---- */
 .dshv-empty{display:flex;flex:1;align-items:center;justify-content:center;padding:28px;text-align:center;
   color:var(--dsw-alias-label-secondary);min-height:0}
-.dshv-emptyCard{display:flex;flex-direction:column;align-items:center;box-sizing:border-box;width:100%;max-width:430px;
+.dshv-emptyCard{display:flex;flex-direction:column;align-items:center;box-sizing:border-box;width:min(430px,100%);min-width:320px;
   padding:30px 28px 24px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;
   background:var(--dsw-alias-bg-layer-1);box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.05)}
 .dshv-emptyIcon{display:flex;align-items:center;justify-content:center;width:58px;height:58px;
@@ -3557,11 +3568,11 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
    The panel grew through three stylesheets; these tokens are the vocabulary the
    normalisation block below uses, so a button, an input and a tab agree. */
 .dshv-root,.dshv-float{
-  --dshv-radius-sm:6px; --dshv-radius-md:8px; --dshv-radius-lg:12px;
+  --dshv-radius-sm:4px; --dshv-radius-md:6px; --dshv-radius-lg:8px;
   --dshv-font-xs:10.5px; --dshv-font-sm:11.5px; --dshv-font-md:12.5px; --dshv-font-lg:14px;
   --dshv-control-h:28px; --dshv-gap:8px;
-  --dshv-shadow-1:0 1px 2px rgba(0,0,0,.06);
-  --dshv-shadow-2:0 12px 32px rgba(0,0,0,.12);
+  --dshv-shadow-1:0 1px 2px rgba(0,0,0,.05);
+  --dshv-shadow-2:0 1px 3px rgba(0,0,0,.08);
 }
 .dshv-btn,.dshv-input,.dshv-toggle,.dshv-switch,.dshv-tab{height:var(--dshv-control-h)}
 .dshv-btn,.dshv-input,.dshv-toggle{border-radius:var(--dshv-radius-sm)}
@@ -3572,6 +3583,14 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-emptyCard,.dshv-dialog,.dshv-tourCard{border-radius:var(--dshv-radius-lg);box-shadow:var(--dshv-shadow-2)}
 .dshv-emptyIcon{border-radius:var(--dshv-radius-lg)}
 .dshv-btn.primary,.dshv-zbtn.on,.dshv-fab.active{color:var(--dsw-alias-label-on-color,#fff)}
+/* A floating window can be narrower than the panel's three panes: drop the
+   inspector first, then the file tree, so the canvas (and the onboarding card)
+   keeps the room instead of being squeezed into a column. Scoped to the float so
+   the sidebar keeps its tree at any width. */
+.dshv-floatBody{container-type:inline-size}
+@container (max-width: 880px){ .dshv-floatBody .dshv-right{display:none} }
+@container (max-width: 620px){ .dshv-floatBody .dshv-left{display:none} }
+
 /* one focus ring everywhere, instead of the browser default plus two overrides */
 .dshv-root :focus-visible,.dshv-float :focus-visible{outline:2px solid var(--dshv-accent);outline-offset:1px}
 .dshv-input:focus,.dshv-input:focus-visible{outline:none;border-color:var(--dshv-accent)}
@@ -3814,11 +3833,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         let saved = null
         saved = store.json(FLOAT_GEOM)
         if (saved && Number(saved.w) >= 360 && Number(saved.h) >= 280) return saved
-        const vw = window.innerWidth || 1280
-        const vh = window.innerHeight || 800
-        const w = Math.min(1280, Math.max(620, Math.round(vw * 0.66)))
-        const h = Math.min(840, Math.max(460, Math.round(vh * 0.82)))
-        return { x: Math.max(16, vw - w - 24), y: 72, w, h }
+        return defaultFloatGeom()
       })
       const geomRef = useRef(geom)
       const remember = (next) => {
@@ -3869,11 +3884,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         }
       }
       const resetGeom = () => {
-        const vw = window.innerWidth || 1280
-        const vh = window.innerHeight || 800
-        const w = Math.min(1280, Math.max(620, Math.round(vw * 0.66)))
-        const h = Math.min(840, Math.max(460, Math.round(vh * 0.82)))
-        remember(clampGeom({ x: Math.max(16, vw - w - 24), y: 72, w, h }))
+        remember(clampGeom(defaultFloatGeom()))
         setRestoreGeom(null)
       }
 
