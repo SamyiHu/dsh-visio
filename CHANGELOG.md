@@ -4,6 +4,15 @@
 
 _Nothing yet._
 
+## 1.24.8 — 2026-12-01
+
+### Fixed
+
+- **Connectors stop short of a master instance**: the router aimed at the shape's cell box, but a
+  master (a diamond, an icon with padding) draws its outline *inside* that box, so the line ended
+  a few pixels before the tip and the arrowhead vanished under the shape. Routing now uses the ink
+  box of a master instance when there is one.
+
 ## 1.24.7 — 2026-12-01
 
 ### Fixed

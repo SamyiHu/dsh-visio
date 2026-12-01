@@ -343,6 +343,7 @@ class Vsdx:
                     "w": round(w, 4),
                     "h": round(h, 4),
                 },
+                "ink": self._ink_box(sh, page),
                 "geometry": [k for k in kinds if k],
                 "connector": is_connector,
                 "line": is_line,
@@ -379,6 +380,47 @@ class Vsdx:
         kind = "image" if ext in (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff") else "ole"
         return {"kind": kind, "part": resolved, "rel": rel or ""}
 
+
+    def _ink_box(self, sh, page: int = 1):
+        """Where a MASTER instance actually draws, in page inches.
+
+        A master maps its own union box onto the instance box, so a diamond with a
+        margin draws inside it; routing to the cell box leaves a gap at the tip.
+        Locally drawn shapes have no such inset, so they keep their cell box.
+        """
+        mid = sh.get("Master") or (sh.get("cells") or {}).get("Master")
+        if not mid:
+            return None
+        try:
+            found = self._master_geometry(mid)
+        except Exception:
+            return None
+        if not found:
+            return None
+        subpaths, _mw, _mh = found
+        xs, ys = [], []
+        for path in subpaths:
+            if "ellipse" in path:
+                cx, cy, rx, ry = path["ellipse"]
+                xs.extend([cx - rx, cx + rx])
+                ys.extend([cy - ry, cy + ry])
+            for x, y in path.get("pts") or []:
+                xs.append(x)
+                ys.append(y)
+        if not xs:
+            return None
+        try:
+            pinx = float((sh.get("cells") or {}).get("PinX") or 0)
+            piny = float((sh.get("cells") or {}).get("PinY") or 0)
+            w = float((sh.get("cells") or {}).get("Width") or 0)
+            h = float((sh.get("cells") or {}).get("Height") or 0)
+            locx = float((sh.get("cells") or {}).get("LocPinX") or w / 2)
+            locy = float((sh.get("cells") or {}).get("LocPinY") or h / 2)
+        except (TypeError, ValueError):
+            return None
+        bx, by = pinx - locx, piny - locy
+        return {"x": round(bx + min(xs) * w, 4), "y": round(by + min(ys) * h, 4),
+                "w": round((max(xs) - min(xs)) * w, 4), "h": round((max(ys) - min(ys)) * h, 4)}
 
     def _shape_info(self, sh, parent, depth):
         cells, formulas, units = {}, {}, {}
@@ -3420,7 +3462,10 @@ def _ortho(A, B, sa, sb, gap=0.28):
 
 
 def route_page(shapes):
-    boxes = {s["id"]: s["bbox"] for s in shapes if not s["connector"] and s["type"] != "Guide"}
+    # The ink box (geometry) beats the cell box: a master instance can draw its
+    # outline inside the box it was given, and a line would stop short of the tip.
+    boxes = {s["id"]: (s.get("ink") or s["bbox"]) for s in shapes
+             if not s["connector"] and s["type"] != "Guide"}
     claimed = {sid: set() for sid in boxes}
     routes = {}
     for c in shapes:
