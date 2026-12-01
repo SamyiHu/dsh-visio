@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/SamyiHu/dsh-visio/actions/workflows/ci.yml/badge.svg)](https://github.com/SamyiHu/dsh-visio/actions/workflows/ci.yml)
 
-**在 DeepSeek Harness（DSH）Web 界面里直接看和改 Visio 图纸（.vsdx）的插件**：实时预览、形状编辑，外加一个给 Agent 用的 `visio` 工具。
+**在 DeepSeek Harness（DSH）Web 界面里直接看和改 Visio 图纸（.vsdx）的插件**：实时预览、形状编辑，外加四个给 Agent 用的工具（`visio_view` / `visio_draw` / `visio_connect` / `visio_export`）。
 
 引擎主体（.vsdx 读写、渲染、编辑）只用 Python 标准库，**不需要装 Visio，也不依赖 Office**；PNG 导出、`snapshot` 快照和模具预览图额外需要 [Pillow](https://pillow.readthedocs.io/)（`engine/svg_raster.py`）。
 
@@ -14,13 +14,13 @@
 
 ## 截图
 
-| 面板 | 选中形状（可编辑） |
+| 面板：图纸 + 属性检查器 | 多标签：两张图并排对比 |
 |---|---|
-| ![面板](docs/panel-showcase.png) | ![编辑形状](docs/editor-shape.png) |
+| ![面板](docs/ui-panel.png) | ![多标签](docs/ui-tabs.png) |
 
-选中连接线后，可调起点/终点方向与线型：
-
-![编辑连接线](docs/editor-connector.png)
+| 浮动画布（右下悬浮球打开） | 首次打开：四步引导 |
+|---|---|
+| ![浮窗](docs/ui-float.png) | ![引导](docs/ui-empty.png) |
 
 ## 展示案例
 
@@ -41,7 +41,7 @@
 - **连接线**：新增、加标签、删除；线自己的颜色/线宽/箭头都保留，标签从 1-D 形状的文字里读。
 - **关系检查**：`validate` 能找出空连接（没有 `Connect` 行的线）、悬空 ID、漂移端点、零尺寸形状。
 - **多页、缩放、平移、网格、撤销/重做**，以及文件被外部修改时的自动检测。
-- **Agent 工具**：同一套能力以 `visio` 工具暴露给模型，含模具发现（`stencil_info`、`stencil_sheet`）、整图快照（`snapshot`）和自描述的 `capabilities`。
+- **Agent 工具**：同一套能力按域拆成四个工具暴露给模型，含模具发现（`stencil_info`、`stencil_sheet`）、整图快照（`snapshot`）和自描述的 `capabilities`。
 
 ## 五分钟上手
 
@@ -171,22 +171,12 @@ node tests/make_uicheck.mjs          # 生成右栏布局页，可在真浏览�
 
 ## 已知限制
 
-- SVG 预览对排版是近似（按宽度估算换行），和 Visio 不保证逐像素一致。
-- **母版与编组**：现在都参与预览（下图为渲染结果）——
-
-  | 母版实例（Rel 行 + Ellipse 行） | 编组旋转 30°（两个子形状） |
-  |---|---|
-  | ![母版实例](docs/preview-masters.png) | ![编组旋转](docs/preview-group.png) |
-
- —— 母版实例按模具自己的 `Geometry`（`Rel*` 行、`Ellipse` 行）缩放进实例框；编组成员按各自几何绘制，并把上级编组的旋转合成进去（`tests/test_master_geometry.py`、`tests/test_group_render.py` 盯着）。编组还会合成**缩放**（组比子形状的包围盒小时，子形状按比例收缩）和 **FlipX/FlipY** 镜像。仍不完整的：一个母版里含多级子形状时只取第一个形状；斜切（skew）在 ShapeSheet 里没有对应单元格，未实现。
-- **PNG 导出和面板预览是同一张 SVG**：`engine/svg_raster.py` 解析 `to_svg()` 的输出（含 `transform`、`<line>`、`<marker>` 箭头、虚线、`fill-opacity`），2 倍超采样后缩放。`tests/test_svg_raster.py` 会走一遍真实图纸，生成新元素就报错。差异只剩字体：本机缺 `Segoe UI` / `微软雅黑` 时会回退 DejaVu，文字略宽。渐变/滤镜/图案填充未实现（生成器也不产出）。
-- 预览文字按 8 行、每行 120 字符截断；`formatState` 只列前 60 个形状（超出会明确提示）。
-- 主题/母版对几何和颜色的处理是有的，但不是每条样式继承规则都实现。
-- `set_cell` 写入字面值时会**删除该单元格的公式**（`F` 属性），主题继承/几何约束因此断开；需要保留公式的图请在 Visio 里改。
-- 撤销/重做栈在引擎进程内存里（25 步）：引擎重启（30s 超时、引擎文件改动、宿主重载）即清空，且面板与 agent 共用同一个栈。磁盘侧的回滚靠 `<文件>.bak-<时间戳>`（默认保留 20 份）。
-- 每次保存都会整包重写 zip（entry 时间戳归零），并对 `.vsdm` 重打包——宏不执行，但数字签名会失效。
-- Web 路由 `/dsh-visio/op` 做同源校验；写入受路径守卫约束（`guardRequest`）：`export` / `stencil_sheet` 的输出只能落在面板打开过的目录里且必须是 `.svg` / `.png`，读操作仍接受任意绝对路径（引擎只认 `.vsdx/.vsdm/.vssx/.vstx`）。引擎侧还有最后一道防线：`out` 指向图纸本身或后缀不对时直接报错。
-- 没有文件锁：图正在 Visio 里开着也会被写，请避免两边同时改同一份文件。
+- **预览是 SVG 近似**：文字按估算字宽换行；一个母版里含多个子形状时只取第一个；斜切（skew）未实现。
+- **PNG 导出和面板画同一张 SVG**，差异只在字体（本机缺 Segoe UI / 微软雅黑时回退 DejaVu，字略宽）。
+- **撤销栈在引擎内存里**（25 步），引擎重启即清空；磁盘回滚靠同目录的 `.bak-<时间戳>`。
+- **`set_cell` 写字面值会删掉该单元格公式**，主题继承/几何约束会断。
+- **没有文件锁**：同一份图在 Visio 里开着也会被写，别两边同时改；`.vsdm` 宏不执行，但数字签名会失效。
+- **写入受路径守卫限制**：只能写面板打开过的目录，`export` 必须是 `.svg`/`.png` 且不能指向原图。
 
 ## CI / CD
 

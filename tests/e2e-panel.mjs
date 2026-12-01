@@ -85,9 +85,10 @@ function panelHtml() {
     --dsw-alias-brand-primary:#0f1115;--dsw-alias-link:#4176e6;--dsw-alias-state-error-primary:#ec1313;
     --dsw-alias-state-success-primary:#22c55e;--dsw-alias-state-warn-primary:#b26a00}
   html,body{margin:0;height:100%;background:#eef0f4;font-family:"Segoe UI",system-ui,sans-serif}
-  #root{display:flex;width:1180px;height:820px;margin:16px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+  #root{display:flex;width:1400px;height:760px;margin:16px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.12)}
 </style>
 <div id="root"></div>
+<div id="overlay"></div>
 <script src="/tests/vendor/react.production.min.js"></script>
 <script src="/tests/vendor/react-dom.production.min.js"></script>
 <script>window.__ModuleLoader__ = { load(module) { window.__visioModule = module } }</script>
@@ -109,6 +110,12 @@ function panelHtml() {
   const panel = slots.find((entry) => entry.spec.name === 'main').component
   const t = ctx.locale.bind('dsh-visio')
   ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(panel, { t, pickFolder: async () => null }))
+  const overlay = slots.find((entry) => entry.spec.name === 'shell.overlay').component
+  if (overlay) {
+    ReactDOM.createRoot(document.getElementById('overlay')).render(
+      React.createElement(overlay, { t, pickFolder: async () => null }),
+    )
+  }
 </script>`
 }
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **README refreshed for the new UI**: screenshots are now real captures of the current panel
+  (drawing + inspector, tabs, floating canvas, first-run guide) laid out like the showcase
+  table, and the known-issues list is six short lines instead of a page.
 - **Tools are their own component in the plugin page**: the bundle now inserts two rows —
   `local-visio` (panel) and `local-visio-tools` (`dsh-visio/tools`, the four grouped tools) —
   so Settings → Plugins lists them separately, like the UART plugin. The two rows share one
@@ -62,7 +65,7 @@
   through `--dsw-alias-link` (DeepSeek blue #4176E6) via one `--dshv-accent` alias: step
   numbers, Agent switch, focus rings, tab underline, selection rails, spinner, chips.
 - **`docs/GETTING-STARTED.md`**: ten-minute tutorial with real panel screenshots
-  (`docs/guide-empty.png`, `docs/guide-tour.png`), and a `tests/make_live_panel.mjs` harness
+  (`docs/ui-empty.png`, `docs/ui-tour.png`), and a `tests/make_live_panel.mjs` harness
   that boots the real panel in a browser for that kind of visual check.
 - **PNG export now paints the panel's SVG**: `engine/svg_raster.py` was a regex matcher that
   silently dropped `<g transform>` (rotated shapes exported upright), `<line>` (every 1D

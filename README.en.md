@@ -3,7 +3,7 @@
 [![CI](https://github.com/SamyiHu/dsh-visio/actions/workflows/ci.yml/badge.svg)](https://github.com/SamyiHu/dsh-visio/actions/workflows/ci.yml)
 
 A native **Visio (.vsdx) viewer and editor for the DeepSeek Harness (DSH) Web UI**, with a
-live preview, shape editing and a `visio` agent tool.  The core engine is Python standard
+live preview, shape editing and four agent tools (`visio_view` / `visio_draw` / `visio_connect` / `visio_export`).  The core engine is Python standard
 library, with no Visio install and no Office dependency; PNG export, `snapshot` and stencil
 previews additionally need [Pillow](https://pillow.readthedocs.io/) (`engine/svg_raster.py`).
 
@@ -16,13 +16,13 @@ English · [简体中文](README.md)
 
 ## Screenshots
 
-| Panel | Shape selected (editable) |
+| Panel: drawing + inspector | Tabs: two drawings side by side |
 |---|---|
-| ![panel](docs/panel-showcase.png) | ![shape editor](docs/editor-shape.png) |
+| ![panel](docs/ui-panel.png) | ![tabs](docs/ui-tabs.png) |
 
-Select a connector to change its end directions and line style:
-
-![connector editor](docs/editor-connector.png)
+| Floating canvas (right-hand orb) | First run: the four-step guide |
+|---|---|
+| ![float](docs/ui-float.png) | ![guide](docs/ui-empty.png) |
 
 ## Showcase
 
@@ -48,7 +48,7 @@ Select a connector to change its end directions and line style:
 - **Relationship audit** – `validate` finds empty links (connectors with no `Connect` rows),
   dangling ids, floating endpoints and zero-size shapes.
 - **Multi-page, zoom, pan, grid, undo/redo**, external-change detection.
-- **Agent tool** – the same operations are exposed to the model as a `visio` tool, including
+- **Agent tools** – the same operations are exposed as four domain tools, including
   stencil discovery (`stencil_info`, `stencil_sheet`), whole-drawing snapshots (`snapshot`)
   and a self-describing `capabilities` action.
 
@@ -186,37 +186,17 @@ The published package ships `tests/`, so the suite can run straight from `node_m
 
 ## Limitations
 
-- SVG preview approximates Visio typography (line breaking by width estimate).
-- **Masters and groups** now render: master instances use the master's own `Geometry`
-  (`Rel*` rows, `Ellipse` rows) scaled into the instance box, and group children are drawn
-  with their ancestors' rotation composed in (`tests/test_master_geometry.py`,
-  `tests/test_group_render.py`). Still incomplete: a master whose part holds several
-  sub-shapes only contributes its first shape; resizing a group does not scale its children;
-  skew transforms are not supported.
-- **PNG export and the panel preview are the same SVG**: `engine/svg_raster.py` interprets
-  the output of `to_svg()` (`transform`, `<line>`, `<marker>` arrow heads, dashes,
-  `fill-opacity`), paints at 2x and downsamples. `tests/test_svg_raster.py` walks a real
-  drawing and fails when the generator emits something the rasterizer cannot paint. The
-  only remaining difference is fonts: without `Segoe UI` / Microsoft YaHei the renderer
-  falls back to DejaVu and text runs slightly wider. Gradients, filters and pattern fills
-  are not implemented (the generator does not emit them either).
-- Preview text truncates at 8 lines × 120 chars; `formatState` lists the first 60 shapes
-  (with an explicit note beyond that).
-- Themes/masters are honoured for geometry and colour, not for every style inheritance rule.
-- `set_cell` with a literal value **deletes the cell's formula** (the `F` attribute),
-  breaking theme inheritance/geometry constraints; edit formula-bearing drawings in Visio.
-- The undo/redo stack lives in the engine process memory (25 steps): any engine restart
-  (30 s timeout, engine file change, host reload) clears it, and the panel and agent share
-  one stack. On-disk rollback relies on `<file>.bak-<timestamp>` (20 kept by default).
-- Saving rewrites the whole zip (entry timestamps reset) and repacks `.vsdm` — macros are
-  not executed, and a digital signature is invalidated.
-- The `/dsh-visio/op` route checks same-origin; writes go through the path guard
-  (`guardRequest`): `export` / `stencil_sheet` output must land in a folder opened in the
-  panel and end in `.svg` / `.png`, while reads still accept any absolute path (the engine
-  only opens .vsdx/.vsdm/.vssx/.vstx). The engine is the last line of defence: an `out` that
-  points at the drawing itself or has the wrong suffix is refused.
-- There is no file lock: a drawing open in Visio can still be written, so avoid editing the
-  same file on both sides at once.
+- **The preview is an SVG approximation**: text wraps on estimated widths; a master part with
+  several sub-shapes contributes only its first; skew transforms are not implemented.
+- **PNG export paints the same SVG as the panel**; the only difference is fonts (DejaVu is
+  wider than Segoe UI / Microsoft YaHei when those are missing).
+- **The undo stack lives in the engine process** (25 steps) and is cleared by any restart;
+  on-disk rollback is the `.bak-<timestamp>` beside the file.
+- **`set_cell` with a literal value deletes that cell's formula**, breaking theme inheritance.
+- **No file lock**: a drawing open in Visio can still be written; `.vsdm` macros never run but
+  a digital signature is invalidated.
+- **Writes go through the path guard**: only folders opened in the panel, and `export` must be
+  `.svg`/`.png` and must not point at the drawing itself.
 
 ## Licence
 
