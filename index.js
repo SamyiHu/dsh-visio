@@ -109,10 +109,14 @@ export function apply(ctx, config = {}) {
           engine: `visio_bridge/${pkg.version}`,
         })
       }),
-      route(ctx, `${ROUTE_PREFIX}/agent`, ['GET'], async ({ response }) => {
-        json(response, 200, { ok: true, enabled: agentState.enabled })
-      }),
-      route(ctx, `${ROUTE_PREFIX}/agent`, ['POST'], async ({ request, response }) => {
+      // One route, two methods: the webserver refuses to register the same path
+      // twice (a duplicate throws), and that used to abort the rest of apply()
+      // so /op never existed — the panel showed "HTTP 405" next to "HTTP 404".
+      route(ctx, `${ROUTE_PREFIX}/agent`, ['GET', 'POST'], async ({ method, request, response }) => {
+        if (method === 'GET') {
+          json(response, 200, { ok: true, enabled: agentState.enabled })
+          return
+        }
         if (!sameOrigin(request)) {
           json(response, 403, { ok: false, error: 'Cross-origin request refused.' })
           return

@@ -220,12 +220,25 @@ await check('routes: config and op register, and op does a real bridge round tri
     },
     effect(fn) { const dispose = fn(); return typeof dispose === 'function' ? dispose : () => {} },
     logger: () => ({ warn: () => {} }),
-    webServer: { register: (route) => { routes.push(route); return () => {} } },
+    // The real webserver throws on a duplicate (kind, path): two registrations
+    // for /agent used to abort apply() and leave /op missing (404 + 405).
+    webServer: {
+      register: (route) => {
+        const key = route.kind + ' ' + route.path
+        if (routes.some((existing) => existing.kind + ' ' + existing.path === key)) {
+          throw new Error('webserver: duplicate ' + key)
+        }
+        routes.push(route)
+        return () => {}
+      },
+    },
   }
   apply(routeCtx, {})
   const configRoute = routes.find((route) => route.path === '/dsh-visio/config')
   const opRoute = routes.find((route) => route.path === '/dsh-visio/op')
   assert(configRoute && opRoute, 'both routes must register')
+  const agentRoutes = routes.filter((route) => route.path === '/dsh-visio/agent')
+  assert(agentRoutes.length === 1, 'GET and POST /agent must share one route, not collide')
   assert(configRoute.kind === 'exact' && opRoute.kind === 'exact', 'routes must be exact-kind')
 
   const fakeResponse = () => ({
