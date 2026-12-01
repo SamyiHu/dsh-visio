@@ -43,6 +43,15 @@
 - **多页、缩放、平移、网格、撤销/重做**，以及文件被外部修改时的自动检测。
 - **Agent 工具**：同一套能力以 `visio` 工具暴露给模型，含模具发现（`stencil_info`、`stencil_sheet`）、整图快照（`snapshot`）和自描述的 `capabilities`。
 
+## 五分钟上手
+
+第一次打开面板，空画布上会有一张四步指引卡；点标题栏的 **?** 可以随时重新打开（「不再显示」只关掉这张卡，不影响功能）。
+
+1. **选文件夹** — 点左上角「选择文件夹」，左侧会列出里面的 `.vsdx`。面板只允许写入你打开过的目录，这是路径守卫的边界。
+2. **打开或新建** — 点一个文件打开，或「新建」一张空白图纸；保存直接写回原文件，并在旁边留 `<文件名>.bak-<时间戳>`。
+3. **直接改图** — 点选形状改文字、位置、填充；拖图形边上的圆点拉出连线；空格 + 拖动平移，滚轮缩放，Ctrl+Z / Ctrl+D / Delete 照常。
+4. **让 Agent 画** — 直接说「画一张登录流程图」，模型调用的是同一个 `visio` 工具；标题栏的 **Agent** 开关可以随时收回这个权限（面板编辑不受影响）。
+
 ## 安装
 
 **从插件市场安装（推荐）**：DSH 里打开 Settings → Plugins，搜 `dsh-visio` 点安装；或命令行：
@@ -109,8 +118,16 @@ dsh plugin --profile desktop add github:SamyiHu/dsh-visio
 ## 结构
 
 ```
-index.js                 Host 侧：`visio` 工具 + 同源路由、引擎进程池
+index.js                 Host 侧入口：装配路由与工具（约 150 行）
+lib/bridge.js            Python 子进程池、引擎指纹、请求超时
+lib/paths.js             写入守卫：只允许面板打开过的目录
+lib/http.js              route() / JSON / 同源校验
+lib/schema.js            工具参数表 + action 帮助文本
+lib/actions.js           41 个 action 的 handler（schema 枚举由此生成）
+lib/format.js            bridge state → 给模型读的文本
+lib/agent-tool.js        `visio` 工具注册 + ~/.dsh 开关
 client.js                Client 侧：面板、浮窗、属性检查器、i18n
+scripts/check.mjs        零依赖结构检查（语法、py_compile、action 对账、版本一致）
 engine/vsdx_core.py      读写渲染核心（OPC + XML，纯标准库）
 engine/visio_bridge.py   Host 调用的 JSON 行协议
 engine/blank_doc.py      从零生成最小可用 .vsdx
@@ -124,6 +141,9 @@ Host 按解释器各留一个引擎子进程，并**在任意 `engine/*.py` / `e
 ## 开发与测试
 
 ```bash
+npm run check                        # 1 秒：JS 语法、py_compile、handler↔引擎对账、CLIENT_BUILD==版本、files[] 覆盖
+npm test                             # 全量：引擎 40 例 + 工具端到端 + Host 契约 + 面板渲染 + 客户端契约
+
 python tests/test_engine.py          # 引擎：编辑、连线、撤销、导出、快照、颜色注入防护
 node tests/test_tool_integration.mjs # 端到端：用真实引擎跑 visio 工具的建图→连线→检查→导出→撤销
 node tests/test_host_contract.mjs    # 工具 schema ↔ 实现表 ↔ 桥动作、路径守卫、指纹覆盖、真实桥往返

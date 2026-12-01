@@ -1,0 +1,88 @@
+# 架构与维护手册
+
+面向改这个插件的人（包括三个月后的自己）。先读这一页，再动代码。
+
+## 三层结构
+
+```
+浏览器（client.js）              宿主（index.js + lib/）                  引擎（engine/*.py）
+面板 / 浮窗 / 检查器   ──HTTP──▶  路由 → 路径守卫 → 桥进程池   ──stdin/stdout──▶  visio_bridge.py
+                       ◀──JSON──                        ◀──JSON 行──
+```
+
+一次编辑的完整路径：
+
+1. 面板 `postJson('/dsh-visio/op', { action, path, ... })`
+2. `lib/http.js#route` 校验同源、方法、体积
+3. `lib/paths.js#guardRequest` 解析相对路径，拒绝写到面板没打开过的目录
+4. `lib/bridge.js#runBridge` 把请求发给常驻的 `visio_bridge.py --serve`（每个解释器一个子进程，串行）
+5. 引擎 `ACTIONS[action]` → 读写 .vsdx → 就地保存（含 .bak）→ 回一个 `state`
+6. `rememberPaths` 记住这次成功到达的目录，面板拿 `state` 重绘
+
+Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `visio` 工具，工具名到 action 的映射就是那张表。
+
+## 不变量（改代码前先确认）
+
+| 不变量 | 由谁保证 |
+|---|---|
+| schema 里的 action 枚举 = 实现表 = 引擎能处理的动作 | `lib/actions.js` 的 key 生成枚举；`npm run check` 核对每个 handler 调用的动作都存在于引擎 `ACTIONS` |
+| 任何写操作都经过路径守卫 | `guardRequest`（`OUT_IS_FILE` + `create` 的 dir）；新增写文件的 action 必须在这里放行规则 |
+| 失败必须是工具失败 | handler 抛异常 → `execute` 抛异常；绝不返回"看起来成功"的文本 |
+| 中英文案键集一致、UI 里没有硬编码中文 | `tests/test_client_contract.mjs` |
+| 版本号一致 | `package.json#version` == `client.js#CLIENT_BUILD`，`npm run check` + 契约测试都查 |
+| 改了引擎立刻生效 | 桥进程池按 `engine/*.py`、`engine/*.json` 的 mtime+size 指纹重启，新增文件自动纳入 |
+| 发布包自洽 | `package.json#files` 必须覆盖运行时加载的文件（`npm run check` 检查） |
+
+## 常见改动怎么做
+
+**加一个 Agent action**
+
+1. `lib/actions.js` 加 handler（返回 `{ text }`）；
+2. 需要新参数就加到 `lib/schema.js#TOOL_PARAMS`（schema 是 `additionalProperties:false`，没声明的参数进不来）；
+3. `engine/visio_bridge.py` 写 `action_xxx(req)`，登记到 `ACTIONS`（按域分组）；
+4. 在 `tests/test_tool_integration.mjs` 加一条真实往返；
+5. `npm run check && npm test`。
+
+**加面板文案 / 控件**
+
+1. 两个字典 `zh` / `en` 各加同名键（键集必须对齐）；
+2. 组件里用 `t('key')`，不要写字面量；
+3. 样式加到 `CSS_REFRESH`（最后一层，覆盖前面的）。
+
+**调面板样式**：样式表按 `CSS → CSS_POLISH → CSS_FLOAT → CSS_REFRESH` 叠加，后者胜。规则"不起作用"通常是前面某层的选择器更具体，不是漏写。
+
+**改引擎行为**：`engine/vsdx_core.py` 是文档模型与渲染，`engine/visio_bridge.py` 是协议与参数校验。前者不谈 HTTP，后者不碰 XML 细节。
+
+## 目录
+
+| 路径 | 职责 |
+|---|---|
+| `index.js` | 装配：配置、路由、agent 工具开关、生命周期 |
+| `lib/bridge.js` | 子进程池、指纹、超时、一次性回退 |
+| `lib/paths.js` | `defaultFolder`、`PathStops`、`guardRequest`、`rememberPaths` |
+| `lib/http.js` | `json` / `route` / `sameOrigin` / `readBody` |
+| `lib/schema.js` | `TOOL_PARAMS`、`ACTION_HELP`、`toolParameters` |
+| `lib/actions.js` | 41 个 action handler |
+| `lib/format.js` | `formatState`：state → 模型可读文本 |
+| `lib/agent-tool.js` | 工具注册 + `~/.dsh/visio-agent.json` |
+| `client.js` | 面板、浮窗、检查器、i18n、样式（单文件，见下方约束） |
+| `engine/vsdx_core.py` | OPC/XML 读写、几何、SVG 渲染 |
+| `engine/visio_bridge.py` | JSON 行协议、参数校验、action 表 |
+| `scripts/check.mjs` | 零依赖结构检查 |
+
+## 测试地图
+
+| 测试 | 管什么 |
+|---|---|
+| `tests/test_engine.py` | 引擎：编辑、连线、撤销、导出、快照、颜色注入防护（40 例） |
+| `tests/test_tool_integration.mjs` | 用真实引擎跑工具端到端 |
+| `tests/test_host_contract.mjs` | schema ↔ handler ↔ 引擎动作、路径守卫、指纹、真实桥往返 |
+| `tests/test_client_render.mjs` | 无头渲染面板/检查器/弹窗（含新手指引卡与 `?` 按钮） |
+| `tests/test_client_contract.mjs` | i18n 键对齐、无硬编码中文、无调试残留、版本一致 |
+| `scripts/check.mjs` | 语法、py_compile、动作对账、发布清单覆盖 |
+
+## 已知约束
+
+- **`client.js` 不能拆文件**：宿主用 `window.__ModuleLoader__` 直接加载它，没有打包器，相对 `import` 不生效。可读性靠分区注释 + 把重复逻辑收敛成帮助函数（例如 `store`、`apiPath`、`fmtInches`）。
+- **渲染测试是替身 React**：`useState` 会调用惰性初始化函数，状态按 hook 顺序 seed；在组件里新增 `useState` 会影响这个顺序。
+- **路径守卫只防面板/agent 的写**，不防用户自己在文件管理器里改文件；预览靠 mtime 检测外部改动。

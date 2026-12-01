@@ -53,6 +53,22 @@ Select a connector to change its end directions and line style:
   stencil discovery (`stencil_info`, `stencil_sheet`), whole-drawing snapshots (`snapshot`)
   and a self-describing `capabilities` action.
 
+## Five-minute tour
+
+The first time you open the panel, the empty canvas carries a four-step card; the **?**
+button in the header reopens it at any time ("Don't show again" only hides the card).
+
+1. **Pick a folder** — choose one in the top left; its `.vsdx` files appear in the left pane.
+   The panel may only write inside folders you have opened — that is the path guard's edge.
+2. **Open or create** — open a file, or create a blank drawing. Saves write back in place and
+   leave a `<name>.bak-<timestamp>` beside it.
+3. **Edit on the canvas** — select a shape to change text, position and fill; drag the dots on
+   a shape edge to draw a connector; Space + drag pans, the wheel zooms, Ctrl+Z / Ctrl+D /
+   Delete behave as usual.
+4. **Let the agent draw** — ask for "a login flow diagram"; the model calls the same `visio`
+   tool. The **Agent** switch in the header takes that permission away at any time (panel
+   editing is unaffected).
+
 ## Install
 
 **From the plugin market (recommended):** open Settings → Plugins in DSH, search `dsh-visio`, install. Or:
@@ -125,8 +141,16 @@ Machine-readable declarations live in `package.json`: `engines.node`, `dsh.engin
 ## Architecture
 
 ```
-index.js            Host half: `visio` tool + same-origin routes, bridge pool
+index.js            Host entry point: wires routes and the tool (~150 lines)
+lib/bridge.js       Python child pool, engine fingerprint, timeouts
+lib/paths.js        Write guard: only folders opened in the panel
+lib/http.js         route() / JSON / same-origin helpers
+lib/schema.js       Tool parameter table + action help text
+lib/actions.js      41 action handlers (the schema enum is generated from these)
+lib/format.js       bridge state -> the text the model reads
+lib/agent-tool.js   `visio` tool registration + the ~/.dsh switch
 client.js           Client half: panel, floating window, inspector, i18n
+scripts/check.mjs   Dependency-free structural check (syntax, py_compile, action parity, version)
 engine/vsdx_core.py Reader/editor/renderer (OPC + XML, stdlib only; PNG paths use Pillow)
 engine/visio_bridge.py  JSON line protocol used by the Host
 engine/blank_doc.py     Creates a minimal valid .vsdx from scratch
@@ -142,6 +166,9 @@ directory scan instead of a hand-kept list), so edits never run on stale code.
 ## Development
 
 ```bash
+npm run check                        # 1s: JS syntax, py_compile, handler<->engine parity, CLIENT_BUILD==version, files[] coverage
+npm test                             # everything: 40 engine cases + tool end-to-end + host contract + render + client contract
+
 python tests/test_engine.py          # engine: edits, connectors, undo, export, snapshots, style-injection guards
 node tests/test_tool_integration.mjs # end-to-end: real engine drives build→connect→audit→export→undo
 node tests/test_host_contract.mjs    # tool schema ↔ handler table ↔ bridge actions, path guard, fingerprint, real round trip

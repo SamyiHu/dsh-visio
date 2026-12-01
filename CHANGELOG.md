@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **First-run guide**: the empty canvas carries a four-step onboarding card (pick a folder /
+  open or create / edit on canvas / let the agent draw), and a `?` button in the header
+  reopens the same steps plus the shortcuts. Dismissed once per browser.
+- **Host split into modules**: `index.js` was 1220 lines doing six jobs; it is now ~150 lines
+  of wiring plus `lib/{bridge,paths,http,schema,actions,format,agent-tool}.js`. No behaviour
+  change — same action table, same schema, same path guard, moved.
+- **`npm run check`**: dependency-free structural check (JS syntax, `py_compile`, handler →
+  engine action parity, `CLIENT_BUILD` vs package version, published-file coverage);
+  `npm test` now also runs the headless panel render test.
+- **Panel storage**: every localStorage access goes through one guarded `store` helper
+  (private mode used to throw at six call sites).
+- **Engine readability**: section banners, docstrings on the validators, and the 49-entry
+  `ACTIONS` registry grouped by domain. No behaviour change.
+- **Docs**: `docs/ARCHITECTURE.md` (layers, invariants, recipes, test map) and a five-minute
+  tour in both READMEs; the structure section now lists `lib/` and `scripts/`.
+
 ## 1.24.2 (2026-11-24)
 
 - **Panel UI polish**: the header now groups its actions, shows the Agent switch as a

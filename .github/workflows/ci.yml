@@ -28,14 +28,17 @@ jobs:
       - name: Install Python deps
         run: python -m pip install --upgrade pip pillow
 
-      - name: Syntax check
-        run: |
-          node --check index.js
-          node --check client.js
-          python -m py_compile engine/vsdx_core.py engine/visio_bridge.py engine/blank_doc.py engine/stencil.py engine/svg_raster.py
+      - name: Structural check
+        # JS syntax, py_compile, handler -> engine action parity, version match, published files
+        run: npm run check
 
       - name: Engine tests
         run: python tests/test_engine.py
+
+      - name: Tool integration test
+        run: node tests/test_tool_integration.mjs
+        env:
+          DSH_VISIO_PYTHON: python
 
       - name: Client contract tests
         run: |

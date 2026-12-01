@@ -1,3 +1,23 @@
+/**
+ * DSH Visio — browser half: the panel, the floating canvas and their styles.
+ *
+ * Loaded through the host's module loader (no bundler), so this file stays a
+ * single module. Read it top to bottom:
+ *
+ *   locale      zh/en dictionaries, one key set, checked by the contract test
+ *   helpers     formatting, storage (all access goes through `store`), sizes
+ *   CSS         base + polish stylesheets, injected by <style> in the panel
+ *   widgets     Btn, Field, NumberField, ColorField, Icon
+ *   VisioPanel  the sidebar panel: commands, canvas interaction, render
+ *   inspector   ShapeInspector, the right-hand property pane
+ *   dialogs     GuideDialog (onboarding), CreateDialog (new drawing)
+ *   float       the draggable floating canvas + its launcher bubble
+ *   register    sidebar slot, panel, overlay slot
+ *
+ * Stylesheets stack in this order and later ones win: CSS -> CSS_POLISH ->
+ * CSS_FLOAT -> CSS_REFRESH. A rule that "does not apply" is usually an earlier
+ * layer with higher specificity, not a missing rule.
+ */
 window.__ModuleLoader__.load({
   id: 'dsh-visio',
   factory(require) {
@@ -902,6 +922,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       { title: 'guideStep4', body: 'guideStep4Body' },
     ]
 
+    /* ---------------------------------------------------------------- panel */
+
     function VisioPanel(props) {
       const { t, pickFolder } = props
       const [config, setConfig] = useState(null)
@@ -995,6 +1017,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const selectedRef = useRef(null)
       useEffect(() => { docRef.current = doc }, [doc])
       useEffect(() => { selectedRef.current = selected }, [selected])
+
+      /* ---- commands: every edit is one bridge call, then a state refresh ---- */
 
       const runOp = useCallback(async (payload, options = {}) => {
         const seq = ++seqRef.current
@@ -1437,6 +1461,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       }, [runOp])
 
       const viewBox = doc ? `0 0 ${doc.pageSize.w} ${doc.pageSize.h}` : '0 0 1 1'
+
+      /* ---- canvas: hit testing, snapping, guides, drag, marquee ---- */
 
       const onCanvasClick = (event) => {
         const node = event.target instanceof Element ? event.target.closest('[data-shape-id]') : null
@@ -2525,6 +2551,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       // size, not by the paper size.  Both the page element and the grid must use
       // that same factor, otherwise cells look square locally but drift against
       // the shapes (and stretch if the viewBox aspect differs from the paper).
+      /* ---- render: geometry, grid and the element tree ---- */
+
       const vb = (() => {
         if (!doc || !doc.svg) return { x: 0, y: 0, w: doc ? doc.pageSize.w : 11, h: doc ? doc.pageSize.h : 8.5 }
         const m = /viewBox="([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)"/.exec(doc.svg)
@@ -3416,6 +3444,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
     const BUBBLE_GAP_RIGHT = 24
     const BUBBLE_GAP_BOTTOM = 96      // clear of the corner other overlays park in
     const TOP_SAFE = 56               // stay below the host chrome
+
+    /* ------------------------------------------------- floating canvas window */
 
     function FloatingVisio(props) {
       const { t } = props
