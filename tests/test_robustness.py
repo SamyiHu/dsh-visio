@@ -159,6 +159,42 @@ class RobustnessTests(unittest.TestCase):
         self.assertTrue(state.get("ok"), state)
         self.assertEqual([s["text"] for s in state["shapes"] if s["id"] == sid], ["AB"])
 
+    # ---- hostile packages and failing writes ---------------------------
+    def test_a_non_zip_file_is_a_clean_error(self):
+        bogus = os.path.join(OUT, "bogus.vsdx")
+        with open(bogus, "wb") as fh:
+            fh.write(b"not a zip at all")
+        self.assertCleanError(call({"action": "open", "path": bogus}), "not a .vsdx package")
+
+    def test_an_oversized_package_is_refused_before_it_is_loaded(self):
+        import vsdx_core
+        saved = vsdx_core.MAX_TOTAL_BYTES
+        vsdx_core.MAX_TOTAL_BYTES = 100          # every real drawing is larger
+        try:
+            with self.assertRaises(vsdx_core.VsdxError):
+                vsdx_core.Vsdx(self.path)
+        finally:
+            vsdx_core.MAX_TOTAL_BYTES = saved
+
+    def test_a_failed_save_leaves_no_tmp_and_says_why(self):
+        doc = visio_bridge.load_doc(self.path)
+        sid = doc.add_shape(1, 1, 1, 1.5, 1, "A")
+        doc.save(backup=False)
+        visio_bridge.forget_doc(self.path)
+        os.chmod(self.path, 0o444)
+        try:
+            result = call({"action": "set_text", "path": self.path, "shape_id": sid, "text": "x"})
+            self.assertCleanError(result, "cannot write")
+        finally:
+            os.chmod(self.path, 0o666)
+            for name in os.listdir(OUT):          # the backup made before the failure
+                try:
+                    os.chmod(os.path.join(OUT, name), 0o666)
+                except OSError:
+                    pass
+        leftovers = [n for n in os.listdir(OUT) if n.endswith(".tmp")]
+        self.assertEqual(leftovers, [], "a failed save left %r behind" % leftovers)
+
     # ---- cell and create guards ----------------------------------------
     def test_text_in_a_numeric_cell_is_refused(self):
         doc = visio_bridge.load_doc(self.path)

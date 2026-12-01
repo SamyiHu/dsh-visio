@@ -408,7 +408,12 @@ def save_doc(doc, backup: bool) -> None:
     lock = _acquire_lock(doc.path)
     try:
         snapshot(doc.path)
-        doc.save(backup=backup, keep_backups=MAX_BACKUPS)
+        try:
+            doc.save(backup=backup, keep_backups=MAX_BACKUPS)
+        except OSError as exc:
+            # Read-only target, a lock held by another program, a full disk: say so.
+            raise BadRequest("cannot write %s: %s"
+                             % (os.path.basename(doc.path), exc.strerror or exc))
         try:
             stat = os.stat(doc.path)
             _DOC_CACHE[os.path.abspath(doc.path)] = [stat.st_mtime_ns, stat.st_size, doc]

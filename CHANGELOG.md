@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.24.11 — 2026-12-01
 
 ### Fixed
 
@@ -26,6 +26,14 @@
 - **Readable failures instead of tracebacks**: a missing stencil, a bad `align` mode, an
   impossible page size and a rasterisation that would need a gigapixel canvas now return a
   400 with a sentence; a missing `shape_id` is named instead of "shape  not found".
+- **A crafted package cannot exhaust memory**: every part is loaded into memory for
+  editing, so a 2 GB / 50 000-part zip used to be read before anything else happened. Parts,
+  per-part size and total unpacked size are now bounded, and a file that is not a zip says
+  so instead of surfacing `BadZipFile`.
+- **A failed save leaves no `<drawing>.vsdx.tmp`** behind, and a read-only or locked target
+  reports "cannot write …" instead of a `PermissionError` traceback.
+- **Case folding follows the filesystem**: Windows and macOS compare paths case-insensitively,
+  Linux does not — folding everywhere let `/Foo` inherit `/foo`'s write permission.
 - **New `tests/test_user_scenarios.mjs`** drives the flows a person actually performs
   (create → draw → connect → export → undo, the agent tool path, and the awkward cases:
   pasted junk text, overwrite, export to a new folder, editing outside the panel).

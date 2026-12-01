@@ -142,8 +142,21 @@ def backup_file(path: str, keep: int = 20) -> str:
     stamp = now.strftime("%Y%m%d-%H%M%S") + "-%03d" % (now.microsecond // 1000)
     target = "%s.bak-%s" % (path, stamp)
     shutil.copy2(path, target)
+    try:
+        # copy2 honours the source mode: a read-only drawing would otherwise leave
+        # backups that pruning (and the user) can never delete.
+        os.chmod(target, os.stat(target).st_mode | 0o200)
+    except OSError:
+        pass
     _prune_backups_for(path, keep)
     return target
+
+
+#: Every part is loaded into memory so edits are cheap, which means a crafted or
+#: enormous .vsdx could otherwise eat the Host's memory before we notice.
+MAX_PART_BYTES = 64 * 1024 * 1024
+MAX_TOTAL_BYTES = 256 * 1024 * 1024
+MAX_PARTS = 5000
 
 
 class Vsdx:
@@ -153,9 +166,30 @@ class Vsdx:
         self.path = os.path.abspath(path)
         if not os.path.exists(self.path):
             raise VsdxError("file not found: %s" % self.path)
-        with zipfile.ZipFile(self.path, "r") as z:
-            self.parts = {i.filename: z.read(i.filename) for i in z.infolist()}
-            self.order = [i.filename for i in z.infolist()]
+        try:
+            with zipfile.ZipFile(self.path, "r") as z:
+                infos = z.infolist()
+                if len(infos) > MAX_PARTS:
+                    raise VsdxError("not a drawing: %d parts (max %d)" % (len(infos), MAX_PARTS))
+                declared = sum(info.file_size for info in infos)
+                if declared > MAX_TOTAL_BYTES or any(i.file_size > MAX_PART_BYTES for i in infos):
+                    raise VsdxError(
+                        "drawing is too large to open safely (%d MB unpacked, limit %d MB)"
+                        % (declared // (1024 * 1024), MAX_TOTAL_BYTES // (1024 * 1024)))
+                parts = {}
+                total = 0
+                for info in infos:
+                    data = z.read(info.filename)      # the header can lie: measure it
+                    total += len(data)
+                    if len(data) > MAX_PART_BYTES or total > MAX_TOTAL_BYTES:
+                        raise VsdxError(
+                            "drawing is too large to open safely (%d MB unpacked, limit %d MB)"
+                            % (total // (1024 * 1024), MAX_TOTAL_BYTES // (1024 * 1024)))
+                    parts[info.filename] = data
+        except zipfile.BadZipFile as exc:
+            raise VsdxError("not a .vsdx package: %s" % exc)
+        self.parts = parts
+        self.order = [i.filename for i in infos]
         self._dirty = set()
         self._pages = None
         self._serial = 0
@@ -3407,13 +3441,22 @@ class Vsdx:
         if backup and out_path == self.path:
             backup_file(self.path, keep_backups)
         tmp = out_path + ".tmp"
-        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-            for name in self.order:
-                z.writestr(name, self.parts[name])
-            for name, data in self.parts.items():
-                if name not in self.order:
-                    z.writestr(name, data)
-        _replace_with_retry(tmp, out_path)
+        try:
+            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+                for name in self.order:
+                    z.writestr(name, self.parts[name])
+                for name, data in self.parts.items():
+                    if name not in self.order:
+                        z.writestr(name, data)
+            _replace_with_retry(tmp, out_path)
+        except BaseException:
+            # A failed save (read-only target, a file lock) must not leave a
+            # half-written <drawing>.vsdx.tmp next to the drawing forever.
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
         self._serial += 1
         self._smap = None
         return out_path
