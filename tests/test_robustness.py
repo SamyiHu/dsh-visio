@@ -177,21 +177,25 @@ class RobustnessTests(unittest.TestCase):
             vsdx_core.MAX_TOTAL_BYTES = saved
 
     def test_a_failed_save_leaves_no_tmp_and_says_why(self):
+        # A read-only drawing is not portable as a trigger: on POSIX, rename() over
+        # a read-only file still succeeds when the folder is writable. Fail the
+        # final replace instead, which is what a lock or a full disk looks like.
+        import vsdx_core
         doc = visio_bridge.load_doc(self.path)
         sid = doc.add_shape(1, 1, 1, 1.5, 1, "A")
         doc.save(backup=False)
         visio_bridge.forget_doc(self.path)
-        os.chmod(self.path, 0o444)
+
+        def refuse(*_args, **_kwargs):
+            raise PermissionError(13, "denied by the test")
+
+        original = vsdx_core._replace_with_retry
+        vsdx_core._replace_with_retry = refuse
         try:
             result = call({"action": "set_text", "path": self.path, "shape_id": sid, "text": "x"})
             self.assertCleanError(result, "cannot write")
         finally:
-            os.chmod(self.path, 0o666)
-            for name in os.listdir(OUT):          # the backup made before the failure
-                try:
-                    os.chmod(os.path.join(OUT, name), 0o666)
-                except OSError:
-                    pass
+            vsdx_core._replace_with_retry = original
         leftovers = [n for n in os.listdir(OUT) if n.endswith(".tmp")]
         self.assertEqual(leftovers, [], "a failed save left %r behind" % leftovers)
 

@@ -79,6 +79,14 @@ jobs:
         env:
           DSH_VISIO_PYTHON: python
 
+      - name: User scenario tests
+        # what a person actually does: create -> draw -> connect -> export -> undo,
+        # the agent tool path, and the awkward cases (pasted junk text, overwrite,
+        # export to a new folder, editing outside the panel)
+        run: node tests/test_user_scenarios.mjs
+        env:
+          DSH_VISIO_PYTHON: python
+
   package:
     name: Build bundle
     runs-on: ubuntu-latest
