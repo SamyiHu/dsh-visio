@@ -97,7 +97,7 @@ dsh plugin --profile desktop add github:SamyiHu/dsh-visio
 - 侧栏 → **Visio 图纸** 打开面板；右下角的悬浮球（悬停展开成胶囊）把同一块面板放进可拖动的独立窗口。
 - **多开像 VS Code 一样用标签**：点左侧文件列表里的 `.vsdx` 就多开一个标签，标签上可切换、`×` 关闭，状态会记住；侧栏和浮窗各有自己的标签，所以可以「侧栏看一张、浮窗看另一张」做对比。
 - 选目录 → 点一个 `.vsdx`：左边树列页面和形状，右边改选中形状的属性。
-- Agent 侧直接说需求即可。41 个动作按域拆成 **4 个工具**（和串口插件的 `uart_serial` / `uart_view` 一样分开显示）：`visio_view`（看/查/审）、`visio_draw`（画/改）、`visio_connect`（连线）、`visio_export`（导出）。每个动作：
+- Agent 侧直接说需求即可。42 个动作按域拆成 **4 个工具**（和串口插件的 `uart_serial` / `uart_view` 一样分开显示）：`visio_view`（看/查/审）、`visio_draw`（画/改）、`visio_connect`（连线）、`visio_export`（导出）。每个动作：
   `open`、`text`、`get_shape`、`list`、`create`、`add_shape`、`add_freeform`、`move`、`align`、`swimlane`、
   `set_text`、`set_cell`、`set_prop`、`delete`、`duplicate`、`validate`、`audit_full`、
   `connect`、`connect_styled`、`probe`、`route_style`、`set_route`、`bend`、`clear_route`、
@@ -137,7 +137,7 @@ lib/bridge.js            Python 子进程池、引擎指纹、请求超时
 lib/paths.js             写入守卫：只允许面板打开过的目录
 lib/http.js              route() / JSON / 同源校验
 lib/schema.js            工具参数表 + action 帮助文本
-lib/actions.js           41 个 action 的 handler（schema 枚举由此生成）
+lib/actions.js           42 个 action 的 handler（schema 枚举由此生成）
 lib/format.js            bridge state → 给模型读的文本
 lib/agent-tool.js        `visio` 工具注册 + ~/.dsh 开关
 client.js                Client 侧：面板、浮窗、属性检查器、i18n
@@ -171,10 +171,10 @@ node tests/make_uicheck.mjs          # 生成右栏布局页，可在真浏览�
 
 ## 已知限制
 
-- **预览是 SVG 近似**：文字按估算字宽换行；一个母版里含多个子形状时只取第一个；斜切（skew）未实现。
+- **预览是 SVG 近似**：文字按估算字宽换行（没有读字体度量）；斜切（skew）在 ShapeSheet 里没有对应单元格，未实现。
 - **PNG 导出和面板画同一张 SVG**，差异只在字体（本机缺 Segoe UI / 微软雅黑时回退 DejaVu，字略宽）。
-- **撤销栈在引擎内存里**（25 步），引擎重启即清空；磁盘回滚靠同目录的 `.bak-<时间戳>`。
-- **`set_cell` 写字面值会删掉该单元格公式**，主题继承/几何约束会断。
+- **撤销栈持久化**（`%TEMP%\dsh-visio-history\<hash>`，25 步），引擎重启也在；磁盘回滚另有 `.bak-<时间戳>`。
+- **`set_cell` 不再静默删公式**：带公式的单元格会被拒绝，需要 `force=true` 才覆盖；保留/写公式用新动作 `set_formula`。
 - **没有文件锁**：同一份图在 Visio 里开着也会被写，别两边同时改；`.vsdm` 宏不执行，但数字签名会失效。
 - **写入受路径守卫限制**：只能写面板打开过的目录，`export` 必须是 `.svg`/`.png` 且不能指向原图。
 

@@ -108,7 +108,7 @@ Requires Python 3.9+ on `PATH` (or set `pythonPath` in the plugin config / `DSH_
   shows a reference drawing.
 - Pick a folder, click a `.vsdx`; the left tree lists pages and shapes, the right pane edits
   the selection.
-- From the agent side: ask for a drawing. The 41 actions are split into **four tools**, like the UART plugin's `uart_serial` / `uart_view`: `visio_view` (inspect), `visio_draw` (edit), `visio_connect` (connectors), `visio_export` (rendering). Actions:
+- From the agent side: ask for a drawing. The 42 actions are split into **four tools**, like the UART plugin's `uart_serial` / `uart_view`: `visio_view` (inspect), `visio_draw` (edit), `visio_connect` (connectors), `visio_export` (rendering). Actions:
   `open`, `text`, `get_shape`, `list`, `create`, `add_shape`, `add_freeform`, `move`, `align`, `swimlane`,
   `set_text`, `set_cell`, `set_prop`, `delete`, `duplicate`, `validate`, `audit_full`,
   `connect`, `connect_styled`, `probe`, `route_style`, `set_route`, `bend`, `clear_route`,
@@ -186,13 +186,14 @@ The published package ships `tests/`, so the suite can run straight from `node_m
 
 ## Limitations
 
-- **The preview is an SVG approximation**: text wraps on estimated widths; a master part with
-  several sub-shapes contributes only its first; skew transforms are not implemented.
+- **The preview is an SVG approximation**: text wraps on estimated widths (no font metrics);
+  skew transforms have no ShapeSheet cell and are not implemented.
 - **PNG export paints the same SVG as the panel**; the only difference is fonts (DejaVu is
   wider than Segoe UI / Microsoft YaHei when those are missing).
-- **The undo stack lives in the engine process** (25 steps) and is cleared by any restart;
-  on-disk rollback is the `.bak-<timestamp>` beside the file.
-- **`set_cell` with a literal value deletes that cell's formula**, breaking theme inheritance.
+- **The undo stack is persisted** (`%TEMP%\dsh-visio-history\<hash>`, 25 steps) and survives a
+  restart; `.bak-<timestamp>` beside the file still covers on-disk rollback.
+- **`set_cell` no longer drops a formula silently**: a formula-bearing cell is refused unless
+  `force=true`; write or keep one with the new `set_formula` action.
 - **No file lock**: a drawing open in Visio can still be written; `.vsdm` macros never run but
   a digital signature is invalidated.
 - **Writes go through the path guard**: only folders opened in the panel, and `export` must be

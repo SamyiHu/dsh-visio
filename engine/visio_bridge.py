@@ -14,10 +14,13 @@ single round trip.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import sys
+import tempfile
+import time
 import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -202,23 +205,82 @@ _UNDO = {}
 _REDO = {}
 HISTORY_LIMIT = 25
 
+# Snapshots live on disk, not only in this process: a Host restart used to wipe
+# the whole undo stack, which made the panel's Undo button lie. One directory per
+# drawing under the system temp dir, pruned to HISTORY_LIMIT entries.
+_HISTORY_ROOT = os.path.join(tempfile.gettempdir(), "dsh-visio-history")
+
+
+def _history_dir(path: str) -> str:
+    key = os.path.abspath(path)
+    digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:16]
+    return os.path.join(_HISTORY_ROOT, digest)
+
+
+def _read_stack(path: str, kind: str):
+    """Snapshot files of one stack, oldest first."""
+    folder = _history_dir(path)
+    try:
+        names = sorted(n for n in os.listdir(folder)
+                       if n.startswith(kind + "-") and n.endswith(".snap"))
+    except OSError:
+        return []
+    return [os.path.join(folder, n) for n in names]
+
 
 def _stack(store, path):
-    return store.setdefault(os.path.abspath(path), [])
+    """The stack for one file; hydrated from disk the first time it is touched."""
+    key = os.path.abspath(path)
+    if key not in store:
+        store[key] = _read_stack(key, "undo" if store is _UNDO else "redo")
+    return store[key]
+
+
+def _write_snapshot(path: str, kind: str, data: bytes) -> str:
+    folder = _history_dir(path)
+    os.makedirs(folder, exist_ok=True)
+    name = "%s-%d-%d.snap" % (kind, time.time_ns(), len(data))
+    target = os.path.join(folder, name)
+    with open(target, "wb") as fh:
+        fh.write(data)
+    return target
+
+
+def reset_history(path: str) -> None:
+    """Forget the undo/redo stacks of a file (called when a drawing is created)."""
+    key = os.path.abspath(path)
+    for store in (_UNDO, _REDO):
+        _drop_snapshots(store.pop(key, []) or [])
+        store[key] = []
+    folder = _history_dir(key)
+    try:
+        for name in os.listdir(folder):
+            if name.endswith(".snap"):
+                os.remove(os.path.join(folder, name))
+    except OSError:
+        pass
+
+
+def _drop_snapshots(paths) -> None:
+    for item in paths:
+        try:
+            os.remove(item)
+        except OSError:
+            pass
 
 
 def snapshot(path: str) -> None:
-    """Remember the bytes on disk before a mutation, for undo."""
+    """Remember the bytes on disk before a mutation, for undo (stored on disk)."""
     try:
         with open(path, "rb") as fh:
             data = fh.read()
     except OSError:
         return
     stack = _stack(_UNDO, path)
-    stack.append(data)
+    stack.append(_write_snapshot(path, "undo", data))
     while len(stack) > HISTORY_LIMIT:
-        stack.pop(0)
-    _REDO.pop(os.path.abspath(path), None)
+        _drop_snapshots([stack.pop(0)])
+    _drop_snapshots(_REDO.pop(os.path.abspath(path), None) or [])
 
 
 def _restore(path: str, data: bytes) -> None:
@@ -228,38 +290,33 @@ def _restore(path: str, data: bytes) -> None:
 
 
 def _history_state(path: str) -> dict:
+    return {"canUndo": len(_stack(_UNDO, path)), "canRedo": len(_stack(_REDO, path))}
+
+
+def _step_history(req, source, target, kind, notice):
+    """Move one snapshot between the two stacks (both hold file paths on disk)."""
+    path = drawing_path(req.get("path"))
     key = os.path.abspath(path)
-    return {"canUndo": len(_UNDO.get(key) or []), "canRedo": len(_REDO.get(key) or [])}
+    stack = _stack(source, path)
+    if not stack:
+        raise BadRequest("没有可%s的操作" % ("撤销" if kind == "undo" else "重做"))
+    with open(key, "rb") as fh:
+        current = fh.read()
+    _stack(target, path).append(_write_snapshot(path, "redo" if kind == "undo" else "undo", current))
+    with open(stack.pop(), "rb") as fh:
+        data = fh.read()
+    _restore(key, data)
+    doc = load_doc(path)
+    page = page_of(req.get("page"), doc.pages)
+    return build_state(path, page, notice=notice)
 
 
 def action_undo(req):
-    path = drawing_path(req.get("path"))
-    key = os.path.abspath(path)
-    stack = _UNDO.get(key) or []
-    if not stack:
-        raise BadRequest("没有可撤销的操作")
-    with open(key, "rb") as fh:
-        current = fh.read()
-    _stack(_REDO, key).append(current)
-    _restore(key, stack.pop())
-    doc = load_doc(path)
-    page = page_of(req.get("page"), doc.pages)
-    return build_state(path, page, notice="已撤销")
+    return _step_history(req, _UNDO, _REDO, "undo", "已撤销")
 
 
 def action_redo(req):
-    path = drawing_path(req.get("path"))
-    key = os.path.abspath(path)
-    stack = _REDO.get(key) or []
-    if not stack:
-        raise BadRequest("没有可重做的操作")
-    with open(key, "rb") as fh:
-        current = fh.read()
-    _stack(_UNDO, key).append(current)
-    _restore(key, stack.pop())
-    doc = load_doc(path)
-    page = page_of(req.get("page"), doc.pages)
-    return build_state(path, page, notice="已重做")
+    return _step_history(req, _REDO, _UNDO, "redo", "已重做")
 
 
 def save_doc(doc, backup: bool) -> None:
@@ -332,6 +389,7 @@ def action_create(req):
         doc.add_shape(page=1, x=0.5, y=height - 1.15, w=max(1.0, width - 1.0), h=0.75,
                       text=title, kind="text")
         doc.save(backup=False)
+    reset_history(path)
     return build_state(path, 1, None, notice="已创建 %s" % os.path.basename(path), saved=True)
 
 
@@ -377,8 +435,11 @@ def action_set_cells(req):
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
     sid = text(req.get("shape_id"), "shape_id", 40)
-    cells = req.get("cells")
-    if not isinstance(cells, dict) or not cells:
+    cells = req.get("cells") or {}
+    formulas = req.get("formula") or {}
+    if not isinstance(cells, dict) or not isinstance(formulas, dict):
+        raise BadRequest("cells and formula must be objects")
+    if not cells and not formulas:
         raise BadRequest("cells must be a non-empty object")
     clean = {}
     for name, value in cells.items():
@@ -387,9 +448,11 @@ def action_set_cells(req):
         if isinstance(value, bool) or not isinstance(value, (int, float, str)):
             raise BadRequest("cell %s must be a string or number" % name)
         clean[name] = value
-    doc.set_cells(sid, clean, page)
+    doc.set_cells(sid, clean, page, formulas=formulas or None,
+                  replace_formula=bool(req.get("force")))
     save_doc(doc, req.get("backup", True))
-    return build_state(path, page, sid, notice="已更新 %d 个单元格" % len(clean), saved=True)
+    changed = len(clean) + len(formulas)
+    return build_state(path, page, sid, notice="已更新 %d 个单元格" % changed, saved=True)
 
 
 def action_stencil_list(req):
@@ -409,7 +472,8 @@ def action_stencil_add(req):
     master = text(req.get("master"), "master", 40).strip()
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    masters = stencil.list_masters(file)
+    masters = stencil.list_masters(file)
+
     if str(master).isdigit():
         target = str(master)
     else:
@@ -1599,6 +1663,7 @@ ACTIONS = {
     "align": action_align,
     "set_text": action_set_text,
     "set_cells": action_set_cells,
+    "set_formula": action_set_cells,   # same handler: writes formulas instead of literals
     "set_prop": action_set_prop,
 
     # shapes

@@ -59,12 +59,12 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 
 ## Agent 工具的分组
 
-41 个动作挂在 **4 个工具**上（和串口插件的三工具思路一致），分组表在 `lib/agent-tool.js#TOOL_GROUPS`：
+42 个动作挂在 **4 个工具**上（和串口插件的三工具思路一致），分组表在 `lib/agent-tool.js#TOOL_GROUPS`：
 
 | 工具 | 面向 | 动作 |
 |---|---|---|
 | `visio_view` | 看/查/审 | open, text, get_shape, list, kinds, capabilities, guide, shape_list, stencils, stencil_info, validate, audit_full, probe |
-| `visio_draw` | 画/改 | create, set_text, set_cell, set_prop, add_shape, add_freeform, move, align, swimlane, duplicate, delete, normalize, shape_save, stencil_add, undo, redo |
+| `visio_draw` | 画/改 | create, set_text, set_cell, set_formula, set_prop, add_shape, add_freeform, move, align, swimlane, duplicate, delete, normalize, shape_save, stencil_add, undo, redo |
 | `visio_connect` | 连线 | connect, connect_styled, add_anchor, route_style, set_route, bend, clear_route, move_endpoint, set_end_direction |
 | `visio_export` | 导出 | export, snapshot, stencil_sheet |
 
@@ -99,7 +99,7 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 | `lib/paths.js` | `defaultFolder`、`PathStops`、`guardRequest`、`rememberPaths` |
 | `lib/http.js` | `json` / `route` / `sameOrigin` / `readBody` |
 | `lib/schema.js` | `TOOL_PARAMS`、`ACTION_HELP`、`toolParameters` |
-| `lib/actions.js` | 41 个 action handler |
+| `lib/actions.js` | 42 个 action handler |
 | `lib/format.js` | `formatState`：state → 模型可读文本 |
 | `lib/agent-tool.js` | 四个分组工具（`visio_view/draw/connect/export`）+ `~/.dsh/visio-agent.json` |
 | `client.js` | 面板、浮窗、检查器、i18n、样式（单文件，见下方约束） |

@@ -1407,7 +1407,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const commitCell = useCallback((cells) => {
         const current = docRef.current
         if (!current || !selectedRef.current) return
-        runOp({ action: 'set_cells', path: current.path, page: current.page, shape_id: selectedRef.current, cells })
+        // The user typed the value themselves: replacing a formula is intended.
+        runOp({ action: 'set_cells', path: current.path, page: current.page, shape_id: selectedRef.current, cells, force: true })
       }, [runOp])
 
       const commitMove = useCallback((geometry) => {

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Undo survives a restart**: snapshots are written to
+  `%TEMP%\dsh-visio-history\<hash>` instead of living only in the engine process, so the panel's
+  Undo button keeps working across an engine restart or a Host reload. Creating a drawing resets
+  its stack (the old one used to be inherited by the next file at the same path).
+- **`set_cell` no longer eats formulas**: a cell that carries a formula is refused with a clear
+  message unless the caller passes `force=true`, and the new `set_formula` action writes the
+  formula itself (keeping theme inheritance). The panel treats a typed value as intent and
+  passes `force`, so editing behaves as before for humans.
 - **The tools row has a name in the plugin page**: DSH reads a row's display metadata from
   `<specifier>/locale/<lang>.json` (`meta.title` / `meta.description`), so the tools row showed
   the raw module id `dsh-visio/tools` with an empty description. It now ships

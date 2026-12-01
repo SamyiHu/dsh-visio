@@ -446,24 +446,42 @@ class Vsdx:
     def set_cell(self, shape_id, cell: str, value, page: int = 1):
         return self.set_cells(shape_id, {cell: value}, page)
 
-    def set_cells(self, shape_id, cells, page: int = 1):
-        """Set several ShapeSheet cells in one parse/write cycle.
+    def set_cells(self, shape_id, cells, page: int = 1, formulas=None,
+                  replace_formula: bool = False):
+        """Set ShapeSheet cells, and never drop a formula by accident.
 
-        A cell that had a formula loses it: the new literal value must win both in
-        Visio's recalculation and in this renderer.
+        A literal written over a formula used to erase the F attribute, which
+        quietly breaks theme inheritance and geometry constraints. A cell that
+        carries a formula is now refused unless the caller passes
+        replace_formula=True; a formula can be written or kept through formulas.
         """
+        formulas = formulas or {}
         part, root = self._page_root(page)
         for sh, _p, _d in self._iter_shapes(root.find(_v("Shapes"))):
-            if sh.get("ID") == str(shape_id):
-                for name, value in cells.items():
-                    c = _cell(sh, name)
-                    if c is None:
-                        c = ET.SubElement(sh, _v("Cell"))
-                        c.set("N", name)
-                    c.set("V", str(value))
-                    c.attrib.pop("F", None)
-                self._write_page(part, root)
-                return True
+            if sh.get("ID") != str(shape_id):
+                continue
+            for name, value in cells.items():
+                c = _cell(sh, name)
+                if c is not None and c.get("F") is not None and name not in formulas:
+                    if not replace_formula:
+                        raise VsdxError(
+                            "cell %s already has a formula (%s); pass force=true to replace it, "
+                            "or set the formula itself with formula={%s: =...}"
+                            % (name, c.get("F"), name))
+                if c is None:
+                    c = ET.SubElement(sh, _v("Cell"))
+                    c.set("N", name)
+                c.set("V", str(value))
+                c.attrib.pop("F", None)
+            for name, formula in formulas.items():
+                c = _cell(sh, name)
+                if c is None:
+                    c = ET.SubElement(sh, _v("Cell"))
+                    c.set("N", name)
+                c.set("F", str(formula))
+                c.attrib.pop("V", None)
+            self._write_page(part, root)
+            return True
         raise VsdxError("shape %s not found on page %d" % (shape_id, page))
 
     def move_shape(self, shape_id, x=None, y=None, w=None, h=None, angle=None,

@@ -97,7 +97,7 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(svg.startswith("<svg"))
         self.assertTrue(svg.rstrip().endswith("</svg>"))
 
-    def test_set_cells_drops_formula(self):
+    def _shape_with_formula(self):
         blank_doc.create(self.path)
         doc = Vsdx(self.path)
         sid = doc.add_shape(1, 1, 1, 1, 1, "x")
@@ -108,12 +108,29 @@ class EngineTests(unittest.TestCase):
                     if cell.get("N") == "FillForegnd":
                         cell.set("F", 'THEMEVAL("FillColor")')
         doc._write_page(part, root)
-        doc.set_cells(sid, {"FillForegnd": "#123456"})
+        return doc, sid
+
+    def test_set_cells_refuses_to_drop_a_formula(self):
+        """The old behaviour erased the formula silently; now it is an error."""
+        doc, sid = self._shape_with_formula()
+        with self.assertRaises(VsdxError):
+            doc.set_cells(sid, {"FillForegnd": "#123456"})
+        # the explicit opt-out still works, for callers that mean it
+        doc.set_cells(sid, {"FillForegnd": "#123456"}, replace_formula=True)
         doc.save(backup=False)
         with zipfile.ZipFile(self.path) as z:
             xml = z.read("visio/pages/page1.xml").decode("utf-8")
         self.assertIn('V="#123456"', xml)
         self.assertNotIn('F="THEMEVAL(', xml)
+
+    def test_set_cells_can_write_a_formula(self):
+        doc, sid = self._shape_with_formula()
+        doc.set_cells(sid, {}, formulas={"FillForegnd": '=THEMEVAL("Accent1")'})
+        doc.save(backup=False)
+        with zipfile.ZipFile(self.path) as z:
+            xml = z.read("visio/pages/page1.xml").decode("utf-8")
+        self.assertIn('F="=THEMEVAL(&quot;Accent1&quot;)"', xml.replace("&quot;", "&quot;"))
+        self.assertNotIn('F="THEMEVAL("FillColor")', xml)
 
     def test_backup_and_prune(self):
         blank_doc.create(self.path)
@@ -1028,6 +1045,41 @@ class ConnectorEditTests(unittest.TestCase):
         self.assertEqual(_pts(doc.geometry_points(link, 1)), _pts(manual))
         self.assertEqual(_pts(doc.drawn_points(link, 1)), _pts(manual),
                          "a two-point manual route was ignored in favour of the auto route")
+
+
+class HistoryDurabilityTests(unittest.TestCase):
+    """Undo must survive an engine (or Host) restart: the stack lives on disk."""
+
+    def setUp(self):
+        shutil.rmtree(OUT, ignore_errors=True)
+        os.makedirs(OUT, exist_ok=True)
+        self.path = os.path.join(OUT, "history.vsdx")
+        run_bridge({"action": "create", "dir": OUT, "name": "history", "width": 8.0, "height": 6.0})
+        run_bridge({"action": "add_shape", "path": self.path, "kind": "rect",
+                    "x": 1.0, "y": 1.0, "w": 2.0, "h": 1.0, "text": "A"})
+
+    def test_undo_survives_an_engine_restart(self):
+        run_bridge({"action": "set_text", "path": self.path, "shape_id": "1", "text": "B"})
+        before = run_bridge({"action": "open", "path": self.path})
+        self.assertEqual([s["text"] for s in before["shapes"] if s["id"] == "1"], ["B"])
+
+        # simulate a fresh engine process: nothing in memory, everything on disk
+        visio_bridge._UNDO.clear()
+        visio_bridge._REDO.clear()
+
+        state = run_bridge({"action": "undo", "path": self.path})
+        self.assertEqual([s["text"] for s in state["shapes"] if s["id"] == "1"], ["A"],
+                         "undo lost its stack across a restart")
+        self.assertGreaterEqual(state.get("canRedo", 0), 1, "redo should be available after undo")
+
+    def test_create_resets_a_stale_stack(self):
+        run_bridge({"action": "set_text", "path": self.path, "shape_id": "1", "text": "B"})
+        self.assertGreaterEqual(run_bridge({"action": "open", "path": self.path}).get("canUndo", 0), 1)
+        # recreating the same file must not inherit the old snapshots
+        run_bridge({"action": "create", "dir": OUT, "name": "history", "width": 8.0, "height": 6.0,
+                    "overwrite": True})
+        state = run_bridge({"action": "open", "path": self.path})
+        self.assertEqual(state.get("canUndo", 0), 0, "a new drawing inherited an old undo stack")
 
 
 if __name__ == "__main__":
