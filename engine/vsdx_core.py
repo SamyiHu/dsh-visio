@@ -2018,12 +2018,14 @@ class Vsdx:
         }
 
     def _master_geometry(self, master_id):
-        """Every Geometry section of a master's first shape, in master-local inches.
+        """Every shape of a master, as 0..1 fractions of the master's own box.
 
-        Real Visio stencils are mostly Rel* rows (fractions of the master box) and
-        frequently carry several sections (a body plus cut-outs, or an Ellipse
-        row for a circle).  Instances of those masters have no Geometry of their
-        own, so this is the only outline the preview can draw.
+        A master part is a mini page: it can hold one shape (a plain stencil
+        symbol) or several (an icon plus its label, a callout with a pointer).
+        Instances carry no Geometry at all, so this is the only outline the
+        preview can draw.  Coordinates come back normalised to the union box so
+        the caller can scale them into the instance's box regardless of where the
+        master's shapes sit.
         """
         try:
             meta = self.masters().get(str(master_id))
@@ -2032,64 +2034,94 @@ class Vsdx:
             root = self._xml(meta["part"])
         except VsdxError:
             return None
-        shapes = root.find(_v("Shapes"))
-        sh = shapes.find(_v("Shape")) if shapes is not None else None
-        if sh is None:
-            return None
-        mw = _f(sh, "Width", 0.0)
-        mh = _f(sh, "Height", 0.0)
-        if not mw or not mh:
+        shapes_el = root.find(_v("Shapes"))
+        if shapes_el is None:
             return None
 
         def cells_of(node):
             return {c.get("N"): c.get("V") for c in node.findall(_v("Cell"))}
 
+        collected = []          # (kind, payload, no_fill, no_line)
+        for sh in shapes_el.findall(_v("Shape")):
+            cells = cells_of(sh)
+            try:
+                w = float(cells.get("Width") or 0.0)
+                h = float(cells.get("Height") or 0.0)
+                ox = float(cells.get("PinX") or 0.0) - float(cells.get("LocPinX") or (w / 2.0))
+                oy = float(cells.get("PinY") or 0.0) - float(cells.get("LocPinY") or (h / 2.0))
+            except (TypeError, ValueError):
+                continue
+            if w <= 0 or h <= 0:
+                continue
+            for sec in sh.findall(_v("Section")):
+                if sec.get("N") != "Geometry":
+                    continue
+                sec_cells = cells_of(sec)
+                if str(sec_cells.get("NoShow") or "0") not in ("0", ""):
+                    continue
+                no_fill = str(sec_cells.get("NoFill") or "0") not in ("0", "")
+                no_line = str(sec_cells.get("NoLine") or "0") not in ("0", "")
+                current = None
+                for row in sec.findall(_v("Row")):
+                    kind = str(row.get("T") or "")
+                    rc = cells_of(row)
+
+                    def val(name, default=0.0):
+                        try:
+                            raw = rc.get(name)
+                            return float(raw) if raw not in (None, "") else default
+                        except (TypeError, ValueError):
+                            return default
+
+                    rel = kind.startswith("Rel")
+                    base = kind[3:] if rel else kind
+                    if base in ("MoveTo", "LineTo", "PolylineTo", "ArcTo", "NURBSTo", "SplineKnot"):
+                        x, y = val("X"), val("Y")
+                        if rel:
+                            x, y = x * w, y * h
+                        point = (ox + x, oy + y)
+                        if base == "MoveTo" or current is None:
+                            current = [point]
+                            collected.append(("path", current, no_fill, no_line))
+                        else:
+                            current.append(point)
+                    elif base == "Ellipse":
+                        cx, cy, rx, ry = val("X"), val("Y"), val("A"), val("B")
+                        if rel:
+                            cx, cy, rx, ry = cx * w, cy * h, rx * w, ry * h
+                        collected.append(("ellipse", (ox + cx, oy + cy, abs(rx), abs(ry)),
+                                          no_fill, no_line))
+                        current = None
+        if not collected:
+            return None
+
+        xs, ys = [], []
+        for kind, payload, _nf, _nl in collected:
+            if kind == "path":
+                xs.extend(p[0] for p in payload)
+                ys.extend(p[1] for p in payload)
+            else:
+                cx, cy, rx, ry = payload
+                xs.extend([cx - rx, cx + rx])
+                ys.extend([cy - ry, cy + ry])
+        minx, maxx = min(xs), max(xs)
+        miny, maxy = min(ys), max(ys)
+        bw = maxx - minx
+        bh = maxy - miny
+        if bw <= 1e-9 or bh <= 1e-9:
+            return None
+
         paths = []
-        for sec in sh.findall(_v("Section")):
-            if sec.get("N") != "Geometry":
-                continue
-            sec_cells = cells_of(sec)
-            if str(sec_cells.get("NoShow") or "0") not in ("0", ""):
-                continue
-            no_fill = str(sec_cells.get("NoFill") or "0") not in ("0", "")
-            no_line = str(sec_cells.get("NoLine") or "0") not in ("0", "")
-            current = None
-            for row in sec.findall(_v("Row")):
-                kind = str(row.get("T") or "")
-                rc = cells_of(row)
-
-                def val(name, default=0.0):
-                    try:
-                        raw = rc.get(name)
-                        return float(raw) if raw not in (None, "") else default
-                    except (TypeError, ValueError):
-                        return default
-
-                rel = kind.startswith("Rel")
-                base = kind[3:] if rel else kind
-                if base in ("MoveTo", "LineTo", "PolylineTo", "ArcTo", "NURBSTo", "SplineKnot"):
-                    x, y = val("X"), val("Y")
-                    if rel:
-                        x, y = x * mw, y * mh
-                    if base == "MoveTo" or current is None:
-                        current = [(x, y)]
-                        paths.append({"pts": current, "closed": False,
-                                      "no_fill": no_fill, "no_line": no_line})
-                    else:
-                        current.append((x, y))
-                elif base == "Ellipse":
-                    cx, cy, rx, ry = val("X"), val("Y"), val("A"), val("B")
-                    if rel:
-                        cx, cy, rx, ry = cx * mw, cy * mh, rx * mw, ry * mh
-                    paths.append({"ellipse": (cx, cy, abs(rx), abs(ry)), "closed": True,
-                                  "no_fill": no_fill, "no_line": no_line})
-                    current = None
-        for path in paths:
-            pts = path.get("pts")
-            if pts and len(pts) > 2:
-                (x0, y0), (x1, y1) = pts[0], pts[-1]
-                path["closed"] = abs(x0 - x1) < 1e-6 and abs(y0 - y1) < 1e-6
-        return (paths, mw, mh) if paths else None
+        for kind, payload, no_fill, no_line in collected:
+            if kind == "path":
+                pts = [((x - minx) / bw, (y - miny) / bh) for x, y in payload]
+                closed = len(pts) > 2 and abs(pts[0][0] - pts[-1][0]) < 1e-6 and abs(pts[0][1] - pts[-1][1]) < 1e-6
+                paths.append({"pts": pts, "closed": closed, "no_fill": no_fill, "no_line": no_line})
+            else:
+                cx, cy, rx, ry = payload
+                paths.append({"ellipse": ((cx - minx) / bw, (cy - miny) / bh, rx / bw, ry / bh),
+                              "closed": True, "no_fill": no_fill, "no_line": no_line})
+        return paths, 1.0, 1.0
 
     def geometry_paths(self, shape_id, page: int = 1):
         """Real outline of a shape in page coordinates (inches, y up).
@@ -2565,15 +2597,39 @@ class Vsdx:
                                    'vector-effect="non-scaling-stroke" pointer-events="stroke"/>' % d)
             if s["text"]:
                 raw_lines = s["text"].split("\n")[:8]
-                cells = self.shape(s["id"], page)["cells"]
+                info = self.shape(s["id"], page)
+                cells = info["cells"]
+                tb = {}
+                for sec in (info.get("sections") or {}).get("TextBlock") or []:
+                    tb.update(sec.get("cells") or {})
+
+                def tnum(name, default):
+                    try:
+                        raw = tb.get(name)
+                        return float(raw) if raw not in (None, "") else default
+                    except (TypeError, ValueError):
+                        return default
+
+                # Visio's default text block margins are 4pt (0.0556in).  Ignoring
+                # them let a long caption bleed out of its shape; honouring them is
+                # also what makes the wrap points land where Visio puts them.
+                lm = max(0.0, tnum("LeftMargin", 0.0556))
+                rm = max(0.0, tnum("RightMargin", 0.0556))
+                tm = max(0.0, tnum("TopMargin", 0.0556))
+                bm = max(0.0, tnum("BottomMargin", 0.0556))
+                valign = int(tnum("VerticalAlign", 1))
                 try:
                     tw = float(cells.get("TxtWidth") or 0) or bb["w"]
                 except (TypeError, ValueError):
                     tw = bb["w"]
+                tw = max(0.25, min(tw, bb["w"]) - lm - rm)
                 font_pt = st.get("font_pt")
                 fs = (font_pt / 72.0) if font_pt else max(0.06, min(0.22, bb["h"] / (len(raw_lines) + 1.6)))
                 em = max(_text_em(ln) for ln in raw_lines) or 1.0
-                if fs * em > tw:                      # shrink so the line fits its text box
+                # Visio keeps the point size and wraps; only shapes we generated
+                # ourselves (no TextBlock) shrink to fit, because their font size
+                # is an auto-fit guess rather than a real cell value.
+                if not tb and fs * em > tw:
                     fs = tw / em
                 # Soft-wrap to the text box, the way Visio does.  Without this a long
                 # caption runs straight out of its shape (and pushes lines off-centre).
@@ -2583,15 +2639,29 @@ class Vsdx:
                     if _text_em(raw) <= budget or not raw:
                         lines.append(raw)
                         continue
-                    chunk = ""
-                    for ch in raw:
-                        if _text_em(chunk + ch) > budget and chunk:
-                            lines.append(chunk)
-                            chunk = ch
-                        else:
-                            chunk += ch
-                    if chunk:
-                        lines.append(chunk)
+                    # Latin text breaks at spaces; a token wider than the line (or a
+                    # CJK run, which has no spaces) falls back to per-character.
+                    line = ""
+                    for word in re.findall(r"\S+\s*", raw):
+                        if _text_em(line + word) <= budget:
+                            line += word
+                            continue
+                        if line.strip():
+                            lines.append(line.rstrip())
+                            line = ""
+                        if _text_em(word) <= budget:
+                            line = word
+                            continue
+                        piece = ""
+                        for ch in word:
+                            if _text_em(piece + ch) > budget and piece:
+                                lines.append(piece)
+                                piece = ch
+                            else:
+                                piece += ch
+                        line = piece
+                    if line.strip():
+                        lines.append(line.rstrip())
                 lines = lines[:10]
                 if len(lines) != len(raw_lines):
                     fs = min(fs, max(0.05, (bb["h"] * 0.86) / (len(lines) * 1.35)))
@@ -2609,6 +2679,15 @@ class Vsdx:
                         ty = float(cells["TxtPinY"]) + float(cells.get("PinY") or 0) - float(cells.get("LocPinY") or 0)
                 except (KeyError, TypeError, ValueError):
                     tx, ty = bb["x"] + bb["w"] / 2, bb["y"] + bb["h"] / 2
+                # VerticalAlign: 0 top, 1 middle, 2 bottom (Visio default is middle).
+                block_h = len(lines) * fs * 1.35
+                top_edge = bb["y"] + bb["h"] - tm
+                if valign == 0:
+                    ty = top_edge - block_h / 2.0
+                elif valign == 2:
+                    ty = bb["y"] + bm + block_h / 2.0
+                else:
+                    ty = (top_edge + bb["y"] + bm) / 2.0
                 try:
                     bkgnd = int(float(cells.get("TextBkgnd") or 0))
                 except (TypeError, ValueError):

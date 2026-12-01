@@ -44,6 +44,7 @@ jobs:
         run: |
           python tests/test_master_geometry.py
           python tests/test_group_render.py
+          python tests/test_text_layout.py
 
       - name: Tool integration test
         run: node tests/test_tool_integration.mjs

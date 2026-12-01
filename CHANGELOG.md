@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Masters with several shapes**: a master part is a mini page — an icon plus a label, a
+  callout with a pointer. `_master_geometry` now walks every shape in the part, normalises
+  the union box and scales the whole set into the instance, instead of drawing only the first.
+- **Text block layout**: shape text now honours `TextBlock` cells — Left/Right/Top/Bottom
+  margins (4pt Visio default), `VerticalAlign` (top/middle/bottom) and the text box width —
+  and wraps Latin text at spaces instead of chopping words mid-token. Shapes with a real
+  TextBlock keep their point size (Visio wraps); only auto-sized generated shapes shrink to fit.
+- **`tests/test_text_layout.py`**: margins move the wrap points, text stays inside the block,
+  and VerticalAlign really moves the block (3 cases).
 - **The folder follows the agent**: `/config` now reports the Host `workingDirectory`, and the
   panel starts there instead of demanding a folder pick. A header toggle switches between
   follow mode (default, re-checked every 5 s so a mid-session workspace change is picked up)

@@ -37,6 +37,7 @@ CONTENT_TYPES = """<?xml version="1.0" encoding="UTF-8"?>
 <Override PartName="/visio/masters/masters.xml" ContentType="application/vnd.ms-visio.masters+xml"/>
 <Override PartName="/visio/masters/master1.xml" ContentType="application/vnd.ms-visio.master+xml"/>
 <Override PartName="/visio/masters/master2.xml" ContentType="application/vnd.ms-visio.master+xml"/>
+<Override PartName="/visio/masters/master3.xml" ContentType="application/vnd.ms-visio.master+xml"/>
 <Override PartName="/visio/document.xml" ContentType="application/vnd.ms-visio.drawing.main+xml"/>
 </Types>"""
 
@@ -46,12 +47,15 @@ MASTERS = """<?xml version="1.0" encoding="UTF-8"?>
 <PageSheet><Cell N="PageWidth" V="8.5"/><Cell N="PageHeight" V="11"/></PageSheet><Rel r:id="rId1"/></Master>
 <Master ID="2" NameU="Oval Badge" Name="Oval Badge" Prompt="Oval" Icon="1">
 <PageSheet><Cell N="PageWidth" V="8.5"/><Cell N="PageHeight" V="11"/></PageSheet><Rel r:id="rId2"/></Master>
+<Master ID="3" NameU="Tagged Box" Name="Tagged Box" Prompt="Box with a tag" Icon="1">
+<PageSheet><Cell N="PageWidth" V="8.5"/><Cell N="PageHeight" V="11"/></PageSheet><Rel r:id="rId3"/></Master>
 </Masters>"""
 
 MASTER_RELS = """<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 <Relationship Id="rId1" Type="http://schemas.microsoft.com/visio/2010/relationships/master" Target="master1.xml"/>
 <Relationship Id="rId2" Type="http://schemas.microsoft.com/visio/2010/relationships/master" Target="master2.xml"/>
+<Relationship Id="rId3" Type="http://schemas.microsoft.com/visio/2010/relationships/master" Target="master3.xml"/>
 </Relationships>"""
 
 MASTER_DIAMOND = """<?xml version="1.0" encoding="UTF-8"?>
@@ -90,6 +94,40 @@ MASTER_OVAL = """<?xml version="1.0" encoding="UTF-8"?>
 </MasterContents>"""
 
 
+
+MASTER_TWO_PART = """<?xml version="1.0" encoding="UTF-8"?>
+<MasterContents {ns}>
+<Shapes>
+<Shape ID="1" Type="Shape" NameU="Body">
+<Cell N="PinX" V="0.75"/><Cell N="PinY" V="0.5"/>
+<Cell N="Width" V="1.5"/><Cell N="Height" V="1.0"/>
+<Cell N="LocPinX" V="0.75"/><Cell N="LocPinY" V="0.5"/>
+<Cell N="FillForegnd" V="#E8F0FE"/><Cell N="LineColor" V="#2F6FBF"/>
+<Section N="Geometry" IX="0">
+<Row T="RelMoveTo" IX="1"><Cell N="X" V="0"/><Cell N="Y" V="0"/></Row>
+<Row T="RelLineTo" IX="2"><Cell N="X" V="1"/><Cell N="Y" V="0"/></Row>
+<Row T="RelLineTo" IX="3"><Cell N="X" V="1"/><Cell N="Y" V="1"/></Row>
+<Row T="RelLineTo" IX="4"><Cell N="X" V="0"/><Cell N="Y" V="1"/></Row>
+<Row T="RelLineTo" IX="5"><Cell N="X" V="0"/><Cell N="Y" V="0"/></Row>
+</Section>
+</Shape>
+<Shape ID="2" Type="Shape" NameU="Tag">
+<Cell N="PinX" V="1.5"/><Cell N="PinY" V="0.85"/>
+<Cell N="Width" V="0.3"/><Cell N="Height" V="0.3"/>
+<Cell N="LocPinX" V="0.15"/><Cell N="LocPinY" V="0.15"/>
+<Cell N="FillForegnd" V="#FFD166"/><Cell N="LineColor" V="#B26A00"/>
+<Section N="Geometry" IX="0">
+<Row T="RelMoveTo" IX="1"><Cell N="X" V="0.5"/><Cell N="Y" V="0"/></Row>
+<Row T="RelLineTo" IX="2"><Cell N="X" V="1"/><Cell N="Y" V="0.5"/></Row>
+<Row T="RelLineTo" IX="3"><Cell N="X" V="0.5"/><Cell N="Y" V="1"/></Row>
+<Row T="RelLineTo" IX="4"><Cell N="X" V="0"/><Cell N="Y" V="0.5"/></Row>
+<Row T="RelLineTo" IX="5"><Cell N="X" V="0.5"/><Cell N="Y" V="0"/></Row>
+</Section>
+</Shape>
+</Shapes>
+</MasterContents>"""
+
+
 def build_stencil(path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -102,6 +140,7 @@ def build_stencil(path):
         zf.writestr("visio/masters/_rels/masters.xml.rels", MASTER_RELS)
         zf.writestr("visio/masters/master1.xml", MASTER_DIAMOND.format(ns=NS))
         zf.writestr("visio/masters/master2.xml", MASTER_OVAL.format(ns=NS))
+        zf.writestr("visio/masters/master3.xml", MASTER_TWO_PART.format(ns=NS))
         zf.writestr("visio/document.xml", '<?xml version="1.0"?><VisioDocument %s/>' % NS)
 
 
@@ -144,6 +183,26 @@ class MasterGeometryTests(unittest.TestCase):
         self.assertAlmostEqual(cy, 3.4, places=3)
         self.assertAlmostEqual(rx, 0.8, places=3)
         self.assertAlmostEqual(ry, 0.4, places=3)
+
+    def test_a_master_with_two_shapes_renders_both(self):
+        """Master parts are mini pages: an icon plus a tag must both come through."""
+        doc = Vsdx(self.path)
+        master = stencil.import_master(doc, self.stencil, "3")
+        sid = doc.add_master_shape(master, page=1, x=5.0, y=1.0, w=3.0, h=2.0)   # no local rows
+        doc.save()
+        doc = Vsdx(self.path)
+        paths = doc.geometry_paths(sid, 1)
+        self.assertEqual(len(paths), 2, "the second shape of the master is missing: %r" % (paths,))
+        xs = [p[0] for path in paths for p in path["pts"]]
+        ys = [p[1] for path in paths for p in path["pts"]]
+        self.assertAlmostEqual(min(xs), 5.0, places=3)
+        self.assertAlmostEqual(max(xs), 8.0, places=3)
+        self.assertAlmostEqual(min(ys), 1.0, places=3)
+        self.assertAlmostEqual(max(ys), 3.0, places=3)
+        svg = doc.to_svg(1, interactive=False)
+        # The tag is a diamond poking out of the body's right edge; the instance
+        # style (not the master's per-shape colour) paints both.
+        self.assertIn("L 8.0000 2.8000", svg, "the tag shape did not reach the SVG")
 
     def test_svg_draws_the_outlines_not_just_text(self):
         svg = self.doc.to_svg(1, interactive=False)
