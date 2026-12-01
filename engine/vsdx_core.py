@@ -601,6 +601,18 @@ class Vsdx:
                 end_y = float(cells["EndY"]) + dy
             except (KeyError, TypeError, ValueError):
                 raise VsdxError("connector %s has no endpoints" % shape_id)
+            # Dragging the line itself means "put it here": keeping the glue would
+            # make the router snap it back and the line would jump across the page.
+            part, root = self._page_root(page)
+            conns = root.find(_v("Connects"))
+            dropped = False
+            if conns is not None:
+                for row in list(conns.findall(_v("Connect"))):
+                    if str(row.get("FromSheet")) == str(shape_id):
+                        conns.remove(row)
+                        dropped = True
+            if dropped:
+                self._write_page(part, root)
             return self.set_cells(shape_id, {
                 "BeginX": round(begin_x, 6), "BeginY": round(begin_y, 6),
                 "EndX": round(end_x, 6), "EndY": round(end_y, 6),
@@ -894,6 +906,41 @@ class Vsdx:
             raise VsdxError("shape %s is not a line" % shape_id)
         w = max(abs(x2 - x1), 1e-4)
         h = max(abs(y2 - y1), 1e-4)
+        try:
+            old_begin = (float(cells.get("BeginX") or 0), float(cells.get("BeginY") or 0))
+            old_end = (float(cells.get("EndX") or 0), float(cells.get("EndY") or 0))
+        except (TypeError, ValueError):
+            old_begin = old_end = (None, None)
+        moved_begin = old_begin[0] is None or abs(old_begin[0] - x1) > 1e-6 or abs(old_begin[1] - y1) > 1e-6
+        moved_end = old_end[0] is None or abs(old_end[0] - x2) > 1e-6 or abs(old_end[1] - y2) > 1e-6
+
+        part, root = self._page_root(page)
+        target = None
+        for sh, _parent, _depth in self._iter_shapes(root.find(_v("Shapes"))):
+            if str(sh.get("ID")) == str(shape_id):
+                target = sh
+                break
+        if target is None:
+            raise VsdxError("shape %s not found on page %d" % (shape_id, page))
+
+        # 1) A hand-moved end is no longer glued: dropping the end somewhere else
+        #    while its old Connect row survives is what made the line snap back and
+        #    "deform" into a stretched zig-zag.
+        for section in list(root.findall(_v("Connects"))):
+            for row in list(section.findall(_v("Connect"))):
+                if str(row.get("FromSheet")) != str(shape_id):
+                    continue
+                cell = str(row.get("FromCell") or "")
+                if (cell.startswith("Begin") and moved_begin) or (cell.startswith("End") and moved_end):
+                    section.remove(row)
+
+        # 2) A routed connector keeps a multi-row polyline; stretched into the new
+        #    box it looks broken.  Dropping it makes the renderer draw Begin -> End.
+        for section in list(target.findall(_v("Section"))):
+            if section.get("N") == "Geometry" and len(section.findall(_v("Row"))) > 2:
+                target.remove(section)
+        self._write_page(part, root)
+
         self.set_cells(shape_id, {
             "BeginX": round(float(x1), 6), "BeginY": round(float(y1), 6),
             "EndX": round(float(x2), 6), "EndY": round(float(y2), 6),

@@ -4,6 +4,19 @@
 
 _Nothing yet._
 
+## 1.24.7 — 2026-12-01
+
+### Fixed
+
+- **Dragging a connector no longer deforms it**. Two causes: the glue (`Connects`) stayed
+  behind, so the router pulled the line back to the old port while its box had already moved, and
+  a routed connector kept its multi-row polyline, which was stretched into the new box.
+  - drag an **end point**: that end's glue is dropped and the polyline is flattened to a straight
+    run (the other end keeps its glue);
+  - drag the **body**: both ends detach and the line goes where you put it, instead of snapping
+    back across the page.
+- The label drag from 1.24.6 is unchanged and verified in the panel ("文字位置已保存").
+
 ## 1.24.6 — 2026-12-01
 
 ### Fixed

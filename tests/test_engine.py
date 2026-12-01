@@ -1079,6 +1079,64 @@ class SkewTests(unittest.TestCase):
         self.assertAlmostEqual(max(xs), 3.0, places=3)
 
 
+class ConnectorEndpointTests(unittest.TestCase):
+    def test_moving_an_end_detaches_it_and_flattens_the_route(self):
+        """Dragging a connector end used to leave the glue behind: the line then
+        snapped back to the old port while its box changed -> a stretched zig-zag."""
+        shutil.rmtree(OUT, ignore_errors=True)
+        os.makedirs(OUT, exist_ok=True)
+        path = os.path.join(OUT, "endpoint.vsdx")
+        blank_doc.create(path, 8.5, 5.5)
+        doc = Vsdx(path)
+        a = doc.add_shape(1, 1.0, 3.0, 2.0, 1.0, "A")
+        b = doc.add_shape(1, 5.0, 3.0, 2.0, 1.0, "B")
+        doc.save(backup=False)
+        run_bridge({"action": "connect", "path": path, "from": a, "to": b})
+        doc = Vsdx(path)
+        conn = next(s for s in doc.shapes(1) if s.get("connector"))
+        self.assertTrue(conn["connects"], "the connector should start glued")
+
+        doc.set_line(conn["id"], 2.0, 2.0, 6.0, 4.0)
+        doc.save(backup=False)
+
+        part, root = Vsdx(path)._page_root(1)
+        glue = [row for section in root.findall("{http://schemas.microsoft.com/office/visio/2012/main}Connects")
+                for row in section.findall("{http://schemas.microsoft.com/office/visio/2012/main}Connect")
+                if str(row.get("FromSheet")) == str(conn["id"])]
+        self.assertEqual(glue, [], "a hand-moved end must not stay glued")
+
+        after = Vsdx(path).shape(conn["id"])["cells"]
+        self.assertAlmostEqual(float(after["BeginX"]), 2.0, places=3)
+        self.assertAlmostEqual(float(after["EndY"]), 4.0, places=3)
+        self.assertIn("<path", Vsdx(path).to_svg(1, interactive=False))
+
+    def test_dragging_the_body_detaches_the_connector(self):
+        shutil.rmtree(OUT, ignore_errors=True)
+        os.makedirs(OUT, exist_ok=True)
+        path = os.path.join(OUT, "body.vsdx")
+        blank_doc.create(path, 8.5, 5.5)
+        doc = Vsdx(path)
+        a = doc.add_shape(1, 1.0, 3.0, 2.0, 1.0, "A")
+        b = doc.add_shape(1, 5.0, 3.0, 2.0, 1.0, "B")
+        doc.save(backup=False)
+        run_bridge({"action": "connect", "path": path, "from": a, "to": b})
+
+        doc = Vsdx(path)
+        conn = next(x for x in doc.shapes(1) if x.get("connector"))
+        before = doc.shape(conn["id"])["cells"]
+        begin_x = float(before["BeginX"])
+        doc.move_shape(conn["id"], x=conn["bbox"]["x"] + 1.0, y=conn["bbox"]["y"] + 1.0)
+        doc.save(backup=False)
+
+        part, root = Vsdx(path)._page_root(1)
+        ns = "{http://schemas.microsoft.com/office/visio/2012/main}"
+        glue = [row for section in root.findall(ns + "Connects")
+                for row in section.findall(ns + "Connect") if str(row.get("FromSheet")) == str(conn["id"])]
+        self.assertEqual(glue, [], "a dragged connector must not stay glued")
+        after = Vsdx(path).shape(conn["id"])["cells"]
+        self.assertAlmostEqual(float(after["BeginX"]), begin_x + 1.0, places=3)
+
+
 class LabelDragTests(unittest.TestCase):
     def test_dragging_a_label_replaces_an_inherited_pin(self):
         """TxtPinX/TxtPinY are often Inh from the master; a drag must win."""
