@@ -46,6 +46,19 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 
 渲染管线的回归由三个测试把守：`test_svg_raster.py`（PNG 与 SVG 同源）、`test_master_geometry.py`（母版实例）、`test_group_render.py`（编组成员与旋转）。
 
+## Agent 工具的分组
+
+41 个动作挂在 **4 个工具**上（和串口插件的三工具思路一致），分组表在 `lib/agent-tool.js#TOOL_GROUPS`：
+
+| 工具 | 面向 | 动作 |
+|---|---|---|
+| `visio_view` | 看/查/审 | open, text, get_shape, list, kinds, capabilities, guide, shape_list, stencils, stencil_info, validate, audit_full, probe |
+| `visio_draw` | 画/改 | create, set_text, set_cell, set_prop, add_shape, add_freeform, move, align, swimlane, duplicate, delete, normalize, shape_save, stencil_add, undo, redo |
+| `visio_connect` | 连线 | connect, connect_styled, add_anchor, route_style, set_route, bend, clear_route, move_endpoint, set_end_direction |
+| `visio_export` | 导出 | export, snapshot, stencil_sheet |
+
+每个工具的 `action` 枚举由组内动作生成，参数表只带这组真正读到的参数（`lib/schema.js#toolParameters` 从 handler 源码里解析）。`npm run check` 校验"每个动作恰好属于一个工具"，Host 契约测试校验"每个工具只放行自己的动作"。
+
 ## 常见改动怎么做
 
 **加一个 Agent action**
@@ -77,7 +90,7 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 | `lib/schema.js` | `TOOL_PARAMS`、`ACTION_HELP`、`toolParameters` |
 | `lib/actions.js` | 41 个 action handler |
 | `lib/format.js` | `formatState`：state → 模型可读文本 |
-| `lib/agent-tool.js` | 工具注册 + `~/.dsh/visio-agent.json` |
+| `lib/agent-tool.js` | 四个分组工具（`visio_view/draw/connect/export`）+ `~/.dsh/visio-agent.json` |
 | `client.js` | 面板、浮窗、检查器、i18n、样式（单文件，见下方约束） |
 | `engine/vsdx_core.py` | OPC/XML 读写、几何、SVG 渲染（面板与 PNG 的唯一图源） |
 | `engine/svg_raster.py` | 把上面那张 SVG 画成 PNG（transform/marker/虚线/CJK 字体回退） |

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Agent tools split by domain**: one `visio` tool with 41 actions became four — `visio_view`,
+  `visio_draw`, `visio_connect`, `visio_export` — so the plugin page / tool list shows what the
+  plugin can do at a glance (the same shape as the UART plugin's uart_serial / uart_view). Each
+  tool advertises only its own actions, and its parameter schema only carries the parameters its
+  handlers read (derived from the handler source, so it cannot drift).
 - **Design language**: the panel now has one set of tokens (radius 6/8/12, type 10.5/11.5/12.5/14,
   control height 28, two shadow levels, one accent) and a normalisation block that pins buttons,
   inputs, tabs and switches to it. Focus rings are one 2px accent ring, primary-button text uses

@@ -61,6 +61,19 @@ const actionsSource = readFileSync(join(ROOT, 'lib', 'actions.js'), 'utf8')
 const called = [...new Set([...actionsSource.matchAll(/action: '([a-z_0-9]+)'/g)].map((m) => m[1]))].sort()
 for (const action of called) if (!engineActions.includes(action)) fail('handler calls a missing engine action: ' + action)
 if (handlers.length < 40) fail('only ' + handlers.length + ' tool actions — the action table lost entries')
+// every action belongs to exactly one agent tool group
+const { TOOL_GROUPS } = await import('../lib/agent-tool.js')
+const claimed = new Map()
+for (const group of TOOL_GROUPS) {
+  for (const action of group.actions) {
+    if (claimed.has(action)) fail('action ' + action + ' is in two tools: ' + claimed.get(action) + ' and ' + group.name)
+    claimed.set(action, group.name)
+    if (!handlers.includes(action)) fail('tool ' + group.name + ' advertises unknown action ' + action)
+  }
+}
+for (const action of handlers) {
+  if (!claimed.has(action)) fail('action ' + action + ' belongs to no agent tool')
+}
 const expected = [...new Set([...actionsSource.matchAll(/action: '([a-z_0-9]+)'/g)].map((m) => m[1]))]
 
 // 3. client build == package version

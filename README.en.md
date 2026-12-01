@@ -108,7 +108,7 @@ Requires Python 3.9+ on `PATH` (or set `pythonPath` in the plugin config / `DSH_
   shows a reference drawing.
 - Pick a folder, click a `.vsdx`; the left tree lists pages and shapes, the right pane edits
   the selection.
-- From the agent side: ask for a drawing and the model calls the `visio` tool:
+- From the agent side: ask for a drawing. The 41 actions are split into **four tools**, like the UART plugin's `uart_serial` / `uart_view`: `visio_view` (inspect), `visio_draw` (edit), `visio_connect` (connectors), `visio_export` (rendering). Actions:
   `open`, `text`, `get_shape`, `list`, `create`, `add_shape`, `add_freeform`, `move`, `align`, `swimlane`,
   `set_text`, `set_cell`, `set_prop`, `delete`, `duplicate`, `validate`, `audit_full`,
   `connect`, `connect_styled`, `probe`, `route_style`, `set_route`, `bend`, `clear_route`,

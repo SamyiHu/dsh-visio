@@ -86,7 +86,7 @@ dsh plugin --profile desktop add github:SamyiHu/dsh-visio
 - 侧栏 → **Visio 图纸** 打开面板；右下角的悬浮球（悬停展开成胶囊）把同一块面板放进可拖动的独立窗口。
 - **多开像 VS Code 一样用标签**：点左侧文件列表里的 `.vsdx` 就多开一个标签，标签上可切换、`×` 关闭，状态会记住；侧栏和浮窗各有自己的标签，所以可以「侧栏看一张、浮窗看另一张」做对比。
 - 选目录 → 点一个 `.vsdx`：左边树列页面和形状，右边改选中形状的属性。
-- Agent 侧直接说需求即可，模型会调 `visio` 工具：
+- Agent 侧直接说需求即可。41 个动作按域拆成 **4 个工具**（和串口插件的 `uart_serial` / `uart_view` 一样分开显示）：`visio_view`（看/查/审）、`visio_draw`（画/改）、`visio_connect`（连线）、`visio_export`（导出）。每个动作：
   `open`、`text`、`get_shape`、`list`、`create`、`add_shape`、`add_freeform`、`move`、`align`、`swimlane`、
   `set_text`、`set_cell`、`set_prop`、`delete`、`duplicate`、`validate`、`audit_full`、
   `connect`、`connect_styled`、`probe`、`route_style`、`set_route`、`bend`、`clear_route`、

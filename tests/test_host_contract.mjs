@@ -116,25 +116,39 @@ await check('errors: a failed edit rejects instead of returning text', async () 
   assert(threw, 'a failing bridge call resolved as success')
 })
 
-await check('errors: the registered tool throws on an unknown action', async () => {
-  let definition = null
+await check('tools: one grouped tool per domain, each advertising only its own actions', async () => {
+  const registered = []
   const toolsCtx = {
-    get: () => ({ register: (def) => { definition = def; return () => {} } }),
+    get: () => ({ register: (def) => { registered.push(def); return () => {} } }),
     effect: (fn) => fn(),
     logger: () => ({ warn: () => {} }),
   }
   internals.registerTool(toolsCtx, config)
-  assert(definition, 'the tool was not registered')
-  assert(JSON.stringify(definition.parameters.properties.action.enum)
-    === JSON.stringify(Object.keys(internals.buildHandlers(toolsCtx, config))),
-  'registered enum drifted from the handler table')
-  let threw = false
-  try {
-    await definition.execute({ action: 'nope' })
-  } catch {
-    threw = true
+  const handlers = Object.keys(internals.buildHandlers(toolsCtx, config))
+  assert(registered.length >= 2, 'the plugin should expose grouped tools, not one omnibus tool')
+  const advertised = []
+  for (const definition of registered) {
+    const actions = definition.parameters.properties.action.enum
+    assert(Array.isArray(actions) && actions.length, definition.name + ' advertises no actions')
+    for (const action of actions) {
+      assert(handlers.includes(action), definition.name + ' advertises unknown action ' + action)
+      assert(!advertised.includes(action), action + ' is advertised by two tools')
+      advertised.push(action)
+    }
+    // every tool must reject an action that belongs to another group
+    const foreign = handlers.find((action) => !actions.includes(action))
+    let threw = false
+    try {
+      await definition.execute({ action: foreign })
+    } catch {
+      threw = true
+    }
+    assert(threw, definition.name + ' accepted an action from another group')
   }
-  assert(threw, 'unknown action resolved as a normal result')
+  const missing = handlers.filter((action) => !advertised.includes(action))
+  assert(missing.length === 0, 'actions with no tool: ' + missing.join(', '))
+  assert(registered.every((definition) => /^visio_/.test(definition.name)),
+    'tool names should be prefixed so the plugin page groups them')
 })
 
 await check('fingerprint: every engine module is watched', () => {
