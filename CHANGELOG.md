@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Canvas toolbar calmed down**: the zoom/fit/link/hand/grid strip is one segmented control with the standard border, radius, hairline shadow and a 1px divider; the active tool is a tinted accent chip instead of a solid blue block (and the hand icon is no longer an emoji).
 - **Text is measured, not guessed**: wrapping used a 0.55em-per-character estimate; it now
   measures each line with the fonts the preview draws with (`engine/text_metrics.py`, Pillow
   optional, falls back to the estimate), and Latin text breaks at spaces instead of mid-word.

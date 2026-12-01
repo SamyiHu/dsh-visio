@@ -575,7 +575,12 @@ window.__ModuleLoader__.load({
 .dshv-zbtn{min-width:32px;height:30px;border-radius:7px;font-size:15px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .dshv-zbtn:hover{background:var(--dsw-alias-bg-layer-2)}
 .dshv-zfit{min-width:64px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.02em}
-.dshv-zbtn.on{background:var(--dshv-accent);color:#fff}
+.dshv-zbtn.on{background:var(--dshv-accent-soft);color:var(--dshv-accent)}
+.dshv-zbtn.on:hover{background:var(--dshv-accent-soft)}
+.dshv-zsep{width:1px;height:16px;flex:0 0 1px;background:var(--dsw-alias-border-l1);margin:0 2px;align-self:center}
+.dshv-zoom{border:1px solid var(--dsw-alias-border-l1);box-shadow:var(--dshv-shadow-1);border-radius:var(--dshv-radius-md);
+  padding:3px;gap:2px;background:var(--dsw-alias-bg-base)}
+.dshv-zfit{min-width:48px;font-variant-numeric:tabular-nums;font-weight:600}
 .dshv-toggle{width:30px;height:30px;font-size:14px;border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base)}
 .dshv-toggle.on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l2)}
 `
@@ -3093,6 +3098,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                     h('button', { type: 'button', className: 'dshv-zbtn', title: t('zoomOut'), onClick: () => setZoom((v) => Math.max(0.15, Math.round((v ?? 1) * 0.8 * 1000) / 1000)) }, '\u2212'),
                     h('button', { type: 'button', className: 'dshv-zbtn dshv-zfit', title: t('zoomFit'), onClick: () => setZoom(null) }, zoom ? `${Math.round(zoom * 100)}%` : t('zoomFit')),
                     h('button', { type: 'button', className: 'dshv-zbtn', title: t('zoomIn'), onClick: () => setZoom((v) => Math.min(8, Math.round((v ?? 1) * 1.25 * 1000) / 1000)) }, '+'),
+                    h('span', { className: 'dshv-zsep' }),
                     h('button', { type: 'button',
                       className: `dshv-zbtn${tool === 'link' ? ' on' : ''}`,
                       title: t('linkTool'),
@@ -3102,7 +3108,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                       className: `dshv-zbtn${tool === 'hand' ? ' on' : ''}`,
                       title: t('handTool'),
                       onClick: () => setTool((v) => (v === 'hand' ? 'select' : 'hand')),
-                    }, '\u270B'),
+                    }, '\u2725'),
                     h('button', { type: 'button',
                       className: `dshv-zbtn${showGrid ? ' on' : ''}`,
                       title: t('gridToggle'),
@@ -3639,7 +3645,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-sub{font-size:var(--dshv-font-sm)}
 .dshv-emptyCard,.dshv-dialog,.dshv-tourCard{border-radius:var(--dshv-radius-lg);box-shadow:var(--dshv-shadow-2)}
 .dshv-emptyIcon{border-radius:var(--dshv-radius-lg)}
-.dshv-btn.primary,.dshv-zbtn.on,.dshv-fab.active{color:var(--dsw-alias-label-on-color,#fff)}
+.dshv-btn.primary,.dshv-fab.active{color:var(--dsw-alias-label-on-color,#fff)}
 /* A floating window can be narrower than the panel's three panes: drop the
    inspector first, then the file tree, so the canvas (and the onboarding card)
    keeps the room instead of being squeezed into a column. Scoped to the float so
@@ -3764,10 +3770,11 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   padding:0 14px 8px;background:var(--dsw-alias-bg-layer-2)}
 .dshv-zoom{display:flex;gap:4px;padding:4px;border-radius:9px;
   background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 4px 14px rgba(0,0,0,.16)}
-.dshv-zbtn{min-width:28px;height:26px;padding:0 8px;border:0;border-radius:6px;background:transparent;cursor:pointer;
+.dshv-zbtn{min-width:28px;height:26px;padding:0 7px;border:0;border-radius:var(--dshv-radius-sm);background:transparent;cursor:pointer;
   color:var(--dsw-alias-label-primary);font-size:12px;font-family:inherit}
 .dshv-zbtn:hover{background:var(--dsw-alias-bg-layer-1)}
-.dshv-zbtn.on{background:var(--dshv-accent);color:#fff}
+.dshv-zbtn.on{background:var(--dshv-accent-soft);color:var(--dshv-accent);font-weight:600}
+.dshv-zbtn.on:hover{background:var(--dshv-accent-soft)}
 .dshv-zfit{min-width:52px}
 .dshv-kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}
 .dshv-fold{display:flex;align-items:center;gap:5px;width:100%;border:none;background:none;padding:0;cursor:pointer;font-family:inherit;text-align:left}
