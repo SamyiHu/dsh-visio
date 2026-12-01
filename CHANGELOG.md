@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Design language**: the panel now has one set of tokens (radius 6/8/12, type 10.5/11.5/12.5/14,
+  control height 28, two shadow levels, one accent) and a normalisation block that pins buttons,
+  inputs, tabs and switches to it. Focus rings are one 2px accent ring, primary-button text uses
+  `label-on-color` so it survives dark mode, and the floating bar stopped using its own darker blue.
+- **Group transforms completed**: a group now composes scale (a group box smaller than its children
+  shrinks them) and FlipX/FlipY mirroring on top of rotation, so a resized or mirrored group
+  previews like Visio draws it.
 - **Tabs, like an editor**: opening a drawing no longer replaces the canvas — it adds a tab
   (switch, close, remembered across restarts). The floating window keeps its own tab set, so
   the sidebar can show the agent's drawing while the float shows a reference drawing.

@@ -3552,6 +3552,31 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-guideDialog h3{margin:0 0 6px}
 .dshv-shortcuts{margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);
   font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
+
+/* ---- design tokens: one scale for radius, type, control height, elevation ----
+   The panel grew through three stylesheets; these tokens are the vocabulary the
+   normalisation block below uses, so a button, an input and a tab agree. */
+.dshv-root,.dshv-float{
+  --dshv-radius-sm:6px; --dshv-radius-md:8px; --dshv-radius-lg:12px;
+  --dshv-font-xs:10.5px; --dshv-font-sm:11.5px; --dshv-font-md:12.5px; --dshv-font-lg:14px;
+  --dshv-control-h:28px; --dshv-gap:8px;
+  --dshv-shadow-1:0 1px 2px rgba(0,0,0,.06);
+  --dshv-shadow-2:0 12px 32px rgba(0,0,0,.12);
+}
+.dshv-btn,.dshv-input,.dshv-toggle,.dshv-switch,.dshv-tab{height:var(--dshv-control-h)}
+.dshv-btn,.dshv-input,.dshv-toggle{border-radius:var(--dshv-radius-sm)}
+.dshv-btn,.dshv-input,.dshv-fileName,.dshv-shapeRow{font-size:var(--dshv-font-sm)}
+.dshv-sectionTitle,.dshv-paneTitle{font-size:var(--dshv-font-xs)}
+.dshv-title{font-size:var(--dshv-font-lg)}
+.dshv-sub{font-size:var(--dshv-font-sm)}
+.dshv-emptyCard,.dshv-dialog,.dshv-tourCard{border-radius:var(--dshv-radius-lg);box-shadow:var(--dshv-shadow-2)}
+.dshv-emptyIcon{border-radius:var(--dshv-radius-lg)}
+.dshv-btn.primary,.dshv-zbtn.on,.dshv-fab.active{color:var(--dsw-alias-label-on-color,#fff)}
+/* one focus ring everywhere, instead of the browser default plus two overrides */
+.dshv-root :focus-visible,.dshv-float :focus-visible{outline:2px solid var(--dshv-accent);outline-offset:1px}
+.dshv-input:focus,.dshv-input:focus-visible{outline:none;border-color:var(--dshv-accent)}
+/* the floating bar uses the same accent as the panel (it used a darker blue) */
+.dshv-fab{--dshv-accent:var(--dsw-alias-link,#4176E6)}
 .dshv-guideActions{display:flex;align-items:center;gap:12px;margin-top:12px}
 .dshv-sectionTitleRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .dshv-sectionTitleRow .dshv-linkBtn{margin:0;font-size:10px;font-weight:500;text-transform:none;

@@ -84,6 +84,20 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 | `engine/visio_bridge.py` | JSON 行协议、参数校验、action 表 |
 | `scripts/check.mjs` | 零依赖结构检查 |
 
+## 视觉规范（面板）
+
+面板样式是四层叠加：`CSS → CSS_POLISH → CSS_FLOAT → CSS_REFRESH`。**不要在新代码里写裸数值**，用 `CSS_REFRESH` 顶部的一组 token：
+
+| Token | 值 | 用在哪 |
+|---|---|---|
+| `--dshv-radius-sm/md/lg` | 6 / 8 / 12px | 按钮输入框 / 卡片内块 / 卡片弹窗 |
+| `--dshv-font-xs/sm/md/lg` | 10.5 / 11.5 / 12.5 / 14px | 小标题 / 正文控件 / 强调 / 面板标题 |
+| `--dshv-control-h` | 28px | 按钮、输入框、开关、标签统一高度 |
+| `--dshv-shadow-1/2` | 2px / 32px 柔和阴影 | 浮起控件 / 卡片与弹窗 |
+| `--dshv-accent` | `--dsw-alias-link`（DeepSeek 蓝 #4176E6） | 所有"蓝色"强调；**不要用 `brand-primary`**（它是中性近黑） |
+
+强调色、主按钮文字（`--dsw-alias-label-on-color`）、焦点圈（统一 2px accent）都在同一处定义；新增控件先查 token，不够用再加，别写 `#fff`/`12px` 这类散值。
+
 ## 测试地图
 
 | 测试 | 管什么 |

@@ -167,7 +167,7 @@ node tests/make_uicheck.mjs          # 生成右栏布局页，可在真浏览�
   |---|---|
   | ![母版实例](docs/preview-masters.png) | ![编组旋转](docs/preview-group.png) |
 
- —— 母版实例按模具自己的 `Geometry`（`Rel*` 行、`Ellipse` 行）缩放进实例框；编组成员按各自几何绘制，并把上级编组的旋转合成进去（`tests/test_master_geometry.py`、`tests/test_group_render.py` 盯着）。仍不完整的：一个母版里含多级子形状时只取第一个形状；缩放编组不会缩放子形状；不支持斜切（skew）变换。
+ —— 母版实例按模具自己的 `Geometry`（`Rel*` 行、`Ellipse` 行）缩放进实例框；编组成员按各自几何绘制，并把上级编组的旋转合成进去（`tests/test_master_geometry.py`、`tests/test_group_render.py` 盯着）。编组还会合成**缩放**（组比子形状的包围盒小时，子形状按比例收缩）和 **FlipX/FlipY** 镜像。仍不完整的：一个母版里含多级子形状时只取第一个形状；斜切（skew）在 ShapeSheet 里没有对应单元格，未实现。
 - **PNG 导出和面板预览是同一张 SVG**：`engine/svg_raster.py` 解析 `to_svg()` 的输出（含 `transform`、`<line>`、`<marker>` 箭头、虚线、`fill-opacity`），2 倍超采样后缩放。`tests/test_svg_raster.py` 会走一遍真实图纸，生成新元素就报错。差异只剩字体：本机缺 `Segoe UI` / `微软雅黑` 时会回退 DejaVu，文字略宽。渐变/滤镜/图案填充未实现（生成器也不产出）。
 - 预览文字按 8 行、每行 120 字符截断；`formatState` 只列前 60 个形状（超出会明确提示）。
 - 主题/母版对几何和颜色的处理是有的，但不是每条样式继承规则都实现。
