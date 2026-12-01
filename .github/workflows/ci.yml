@@ -46,6 +46,11 @@ jobs:
           python tests/test_group_render.py
           python tests/test_text_layout.py
 
+      - name: Full-stack e2e (panel routes + real engine + agent tools)
+        run: node tests/e2e-panel.mjs --selftest
+        env:
+          E2E_PORT: 8917
+
       - name: Tool integration test
         run: node tests/test_tool_integration.mjs
         env:

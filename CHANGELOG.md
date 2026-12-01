@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Panel shows the agent link state**: the header switch is now three-state — `Agent 已连接`
+  (tools registered), `Agent 关` (user disabled) and `独立模式` (the Host exposed no tools
+  service, so the panel still edits but the model cannot see the drawing). `/agent` reports a
+  `linked` flag to drive it.
+- **Full-stack e2e harness (`npm run e2e`)**: boots the real Host routes with the real Python
+  engine and serves the real panel on one port, then drives all four tools (create → shapes →
+  connect → validate → export PNG). Handy for clicking through the UI against a live backend.
+- **Fixes found by driving the panel**: `create` ignored the file name (the tool only accepted a
+  title, so every drawing was `drawing.vsdx`); a new drawing did not open a tab; the export
+  notice printed `undefined`; switching to a tab whose file had been deleted left a dead tab.
 - **Agent tools split by domain**: one `visio` tool with 41 actions became four — `visio_view`,
   `visio_draw`, `visio_connect`, `visio_export` — so the plugin page / tool list shows what the
   plugin can do at a glance (the same shape as the UART plugin's uart_serial / uart_view). Each

@@ -173,7 +173,7 @@ const state = {
 // Hook order of VisioPanel: config, configError, folder, folderDraft, files, filesBusy,
 // filesError, doc, selected, busy, error, notice, tab, createOpen.
 const config = { ok: true, defaultFolder: state.folder, folderOk: true, python: 'python', pythonOk: true, engine: 'visio_bridge/1.0.0' }
-seeded = [config, '', state.folder, state.folder, [], false, '', true, state, [], '', '1', false, '', '', 'shapes', true, false, false]
+seeded = [config, '', state.folder, state.folder, [], false, '', true, true, state, [], '', '1', false, '', '', 'shapes', true, false, false]
 const loadedTree = render(panel, { t: (key) => key, pickFolder: async () => null })
 const loadedText = textOf(loadedTree)
 assert.ok(loadedText.includes('demo.vsdx'), 'header should show the file name')
@@ -197,13 +197,13 @@ const propInputs = findAll(loadedTree, (n) => n.type === 'input' && n.props?.def
 assert.equal(propInputs.length, 1, 'shape-data row missing')
 
 // ---- 3. create dialog -----------------------------------------------------
-seeded = [config, '', state.folder, state.folder, [], false, '', true, null, [], '', null, false, '', '', 'shapes', true, false, true]
+seeded = [config, '', state.folder, state.folder, [], false, '', true, true, null, [], '', null, false, '', '', 'shapes', true, false, true]
 const dialogTree = render(panel, { t: (key) => key, pickFolder: async () => null })
 assert.ok(findAll(dialogTree, (n) => n.props?.className === 'dshv-dialog').length === 1, 'create dialog missing')
 assert.ok(textOf(dialogTree).includes('createTitle'))
 
 // ---- 3b. tabs: two drawings open, the active one marked -------------------
-seeded = [config, '', state.folder, state.folder, [], false, '', true, state,
+seeded = [config, '', state.folder, state.folder, [], false, '', true, true, state,
   [{ path: state.path, name: state.name }, { path: 'C:\\other.vsdx', name: 'other.vsdx' }],
   state.path, '1', false, '', '', 'shapes', true, false, false]
 const tabbed = render(panel, { t: (key) => key, pickFolder: async () => null })

@@ -42,7 +42,9 @@ export function apply(ctx, config = {}) {
 
   // The drawing tool is optional: some people want the panel only.  The switch
   // lives in the panel header; the choice is persisted under ~/.dsh.
-  const agentState = { enabled: config.agentTool === false ? false : readAgentPref(), dispose: null }
+  // `linked` = the Host has a tools service and our four tools are registered;
+  // without it the panel still edits drawings, the agent just cannot see them.
+  const agentState = { enabled: config.agentTool === false ? false : readAgentPref(), dispose: null, linked: false }
   let toolCtxRef = null
   const syncAgentTool = () => {
     if (toolCtxRef === null) return
@@ -51,6 +53,7 @@ export function apply(ctx, config = {}) {
       try {
         const dispose = registerAgentTool(toolCtxRef, config)
         agentState.dispose = typeof dispose === 'function' ? dispose : null
+        agentState.linked = agentState.dispose !== null
       } catch (error) {
         try {
           toolCtxRef.logger('dsh-visio').warn(`agent tool not registered: ${messageOf(error)}`)
@@ -61,6 +64,7 @@ export function apply(ctx, config = {}) {
     } else if (agentState.dispose !== null) {
       try { agentState.dispose() } catch { /* ignore */ }
       agentState.dispose = null
+      agentState.linked = false
     }
   }
   ctx.inject(['tools'], (toolCtx) => {
@@ -72,6 +76,7 @@ export function apply(ctx, config = {}) {
           try { agentState.dispose() } catch { /* ignore */ }
         }
         agentState.dispose = null
+        agentState.linked = false
         toolCtxRef = null
       }
     }, 'dsh-visio: agent tool')
@@ -114,7 +119,7 @@ export function apply(ctx, config = {}) {
       // so /op never existed — the panel showed "HTTP 405" next to "HTTP 404".
       route(ctx, `${ROUTE_PREFIX}/agent`, ['GET', 'POST'], async ({ method, request, response }) => {
         if (method === 'GET') {
-          json(response, 200, { ok: true, enabled: agentState.enabled })
+          json(response, 200, { ok: true, enabled: agentState.enabled, linked: agentState.linked })
           return
         }
         if (!sameOrigin(request)) {
@@ -125,7 +130,7 @@ export function apply(ctx, config = {}) {
         agentState.enabled = body.enabled !== false
         writeAgentPref(agentState.enabled)
         syncAgentTool()
-        json(response, 200, { ok: true, enabled: agentState.enabled })
+        json(response, 200, { ok: true, enabled: agentState.enabled, linked: agentState.linked })
       }),
       route(ctx, `${ROUTE_PREFIX}/op`, ['POST'], async ({ request, response }) => {
         if (!sameOrigin(request)) {

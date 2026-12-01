@@ -62,8 +62,11 @@ window.__ModuleLoader__.load({
 
     const zh = {
       nav: 'Visio 图纸',
-      agentOn: 'Agent 开',
+      agentOn: 'Agent 已连接',
       agentOff: 'Agent 关',
+      agentDetached: '独立模式',
+      agentDetachedTip: '面板没拿到 Host 的工具服务：图纸照常编辑，但模型看不到这四个 visio 工具',
+      agentLinkTip: '四个 visio 工具已注册给 Agent，面板与模型共享同一份图纸',
       agentTip: 'AI 画图工具：允许 Agent 调用 visio 工具读写图纸；关闭后模型不再有画图权限（面板编辑不受影响）',
       title: 'Visio 图纸',
       subtitle: '读取、创建、修改 .vsdx，并实时预览',
@@ -250,8 +253,11 @@ window.__ModuleLoader__.load({
 
     const en = {
       nav: 'Visio drawings',
-      agentOn: 'Agent on',
+      agentOn: 'Agent linked',
       agentOff: 'Agent off',
+      agentDetached: 'Standalone',
+      agentDetachedTip: 'The Host exposed no tools service: drawing still works, the model just cannot call the four visio tools',
+      agentLinkTip: 'The four visio tools are registered; the panel and the model share the same drawings',
       agentTip: 'AI drawing tool: let the agent read and edit drawings through the visio tool. Off = no drawing access for the model; the panel still works.',
       title: 'Visio drawings',
       subtitle: 'Read, create and edit .vsdx with a live preview',
@@ -967,6 +973,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const [filesError, setFilesError] = useState('')
       // Whether the agent-side visio tool is enabled (host-side switch).
       const [agentOn, setAgentOn] = useState(true)
+      const [agentLinked, setAgentLinked] = useState(false)
       const [doc, setDoc] = useState(null)
       // Tabs, like an editor: one per open drawing; `doc` is the active one.
       const [tabs, setTabs] = useState(() => {
@@ -1217,7 +1224,10 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         ;(async () => {
           try {
             const result = await getJson(`${ROUTE}/agent`)
-            if (!cancelled) setAgentOn(result.enabled !== false)
+            if (!cancelled) {
+              setAgentOn(result.enabled !== false)
+              setAgentLinked(result.linked === true)
+            }
           } catch { /* the switch is optional */ }
         })()
         return () => { cancelled = true }
@@ -1229,6 +1239,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         try {
           const result = await postJson(`${ROUTE}/agent`, { enabled: next })
           setAgentOn(result.enabled !== false)
+          setAgentLinked(result.linked === true)
         } catch {
           setAgentOn(!next)
         }
@@ -1274,11 +1285,6 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         return state
       }, [runOp, folder, upsertTab])
 
-      const switchTab = useCallback(async (path) => {
-        if (!path || path === activePath) return
-        await openFile(path, 1)
-      }, [activePath, openFile])
-
       const closeTab = useCallback(async (path) => {
         const list = tabsRef.current.filter((tab) => tab.path !== path)
         if (path !== activePath) {
@@ -1288,13 +1294,34 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         const next = list[list.length - 1]
         rememberTabs(list, next ? next.path : '')
         if (next) {
-          await openFile(next.path, 1)
+          try {
+            await openFile(next.path, 1)
+          } catch {
+            setDoc(null)
+          }
         } else {
           setDoc(null)
           setSelected(null)
           store.drop(LAST_DOC)
         }
       }, [activePath, openFile, rememberTabs])
+
+      const switchTab = useCallback(async (path) => {
+        if (!path || path === activePath) return
+        try {
+          await openFile(path, 1)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          // A tab can outlive its file (deleted, moved, another folder opened):
+          // drop it instead of leaving a dead tab that errors on every click.
+          if (/file not found/i.test(message)) {
+            await closeTab(path)
+            setError('')
+            return
+          }
+          setError(message)
+        }
+      }, [activePath, openFile, closeTab])
 
       const openSelected = useCallback(async (shapeId, page) => {
         const current = docRef.current
@@ -1468,7 +1495,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           const result = await postJson(`${ROUTE}/op`, {
             action: 'export', path: current.path, page: current.page, format: 'png', grid: showGrid,
           })
-          setNotice(`${t('exported')}: ${result.path}`)
+          setNotice(`${t('exported')}: ${result.out || result.path || ''}`)
           setError('')
         } catch (error) {
           setError(error instanceof Error ? error.message : String(error))
@@ -2793,14 +2820,14 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             }, '▤'),
             h('span', { className: 'dshv-sep' }),
             h('button', { type: 'button',
-              className: `dshv-switch${agentOn ? ' on' : ''}`,
-              title: t('agentTip'),
+              className: 'dshv-switch' + (agentOn && agentLinked ? ' on' : '') + (agentOn && !agentLinked ? ' detached' : ''),
+              title: !agentOn ? t('agentTip') : (agentLinked ? t('agentLinkTip') : t('agentDetachedTip')),
               'data-tour': 'agent',
               onClick: toggleAgent,
               style: { width: 'auto', padding: '0 10px', display: 'inline-flex', alignItems: 'center', gap: '6px' },
             },
               h('span', { className: 'dshv-dot' }),
-              agentOn ? t('agentOn') : t('agentOff')),
+              !agentOn ? t('agentOff') : (agentLinked ? t('agentOn') : t('agentDetached'))),
             h('span', { className: 'dshv-sep' }),
             h(Btn, {
               variant: 'ghost',
@@ -3146,6 +3173,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                   setFolder(state.folder)
                   setFolderDraft(state.folder)
                   await loadFolder(state.folder)
+                  // A new drawing is also a tab: opening it here keeps the tab
+                  // bar in step with the canvas (create used to skip the tab).
+                  if (state.path) await openFile(state.path, 1)
                 }
               },
               error,
@@ -3506,6 +3536,10 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-switch .dshv-dot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-border-l2)}
 .dshv-switch.on{border-color:var(--dshv-accent-line);background:var(--dshv-accent-soft);color:var(--dshv-accent)}
 .dshv-switch.on .dshv-dot{background:var(--dshv-accent)}
+.dshv-switch.detached{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#B26A00) 45%,transparent);
+  background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#B26A00) 10%,transparent);
+  color:var(--dsw-alias-state-warn-primary,#B26A00)}
+.dshv-switch.detached .dshv-dot{background:var(--dsw-alias-state-warn-primary,#B26A00)}
 .dshv-switch:hover{background:var(--dsw-alias-bg-layer-2)}
 /* list rows: tint instead of a solid blue block, so the tree stays readable */
 .dshv-file.active{background:var(--dshv-accent-soft);color:var(--dsw-alias-label-primary);
