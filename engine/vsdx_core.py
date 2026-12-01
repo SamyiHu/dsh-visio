@@ -9,6 +9,7 @@ import copy
 import os
 import base64
 import math
+import time
 import re
 import shutil
 import zipfile
@@ -3202,7 +3203,7 @@ class Vsdx:
             for name, data in self.parts.items():
                 if name not in self.order:
                     z.writestr(name, data)
-        os.replace(tmp, out_path)
+        _replace_with_retry(tmp, out_path)
         self._serial += 1
         self._smap = None
         return out_path
@@ -3353,6 +3354,19 @@ def _text_em(text: str) -> float:
             else:
                 total += 0.55
         return total or 1.0
+
+
+def _replace_with_retry(source: str, target: str, attempts: int = 6) -> None:
+    """os.replace, retried: on Windows an AV scanner or Explorer can hold the
+    target for a moment and the rename fails with WinError 5/32."""
+    for attempt in range(attempts):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(0.02 * (attempt + 1))
 
 
 def _tostring(root) -> bytes:

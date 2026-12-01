@@ -2,11 +2,25 @@
 
 ## Unreleased
 
+_Nothing yet._
+
+## 1.24.3 — 2026-12-01
+
 - **Hatch patterns, bullets and style inheritance**: FillPattern 2-8 draw as SVG `<pattern>` hatches
   (base colour plus lines at the pattern angle, painted in the PNG too); paragraphs with
   `Bullet=1` get their `BulletStr` (default •) prefixed, since Visio keeps bullets as
   formatting rather than text; and `style()` now walks StyleSheet -> StyleSheet references, so a
   derived sheet inherits every cell it does not override.
+
+### Fixed
+
+- Windows: the final rename of a save is retried a few times (20-120 ms backoff) before failing, so
+  an antivirus or Explorer holding the file for a moment no longer surfaces as `WinError 5`.
+
+### Changed
+
+- The canvas toolbar names its three tools (连线 / 移动 / 网格) instead of showing arrow and hand
+  glyphs, so each button reads without hovering.
 - **Gradients, shadows and vertical text**: a two-stop linear gradient (`FillGradType`/`FillGradAngle` +
   `FillBkgnd`) becomes a real SVG `<linearGradient>`; the PNG path paints it by blending a
   rotated ramp inside the silhouette. `ShapeShdw*` draws a faded offset copy, and

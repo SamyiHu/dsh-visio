@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'dsh-visio'
     const POLL_MS = 2500
     // Bumped with every release: the footer shows it, so a stale bundle is obvious.
-    const CLIENT_BUILD = '1.24.2'
+    const CLIENT_BUILD = '1.24.3'
 
     // Preferences live in localStorage, which throws in private mode and when the
     // host disables storage. One guarded wrapper keeps every call site honest and
@@ -221,7 +221,7 @@ window.__ModuleLoader__.load({
       stencilPlaceholder: '模具文件路径',
       stencilHint: '填一个 .vssx/.vstx 路径后点载入，即可把里面的母版插进图纸。',
       load: '载入',
-      gridToggle: '网格：显示/隐藏（导出跟随此开关）',
+      gridToggle: '网格：显示 / 隐藏（导出跟随此开关）',
       export: '导出',
       validate: '检查关系',
       validateClean: '关系检查通过：没有空关系或悬空端点',
@@ -3105,17 +3105,17 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                       className: `dshv-zbtn${tool === 'link' ? ' on' : ''}`,
                       title: t('linkTool'),
                       onClick: () => { setTool((v) => (v === 'link' ? 'select' : 'link')); setLinkFrom(null) },
-                    }, '\u2192'),
+                    }, '\u8fde\u7ebf'),
                     h('button', { type: 'button',
                       className: `dshv-zbtn${tool === 'hand' ? ' on' : ''}`,
                       title: t('handTool'),
                       onClick: () => setTool((v) => (v === 'hand' ? 'select' : 'hand')),
-                    }, '\u2725'),
+                    }, '\u79fb\u52a8'),
                     h('button', { type: 'button',
                       className: `dshv-zbtn${showGrid ? ' on' : ''}`,
                       title: t('gridToggle'),
                       onClick: () => setShowGrid((v) => !v),
-                    }, '▦'))))),
+                    }, '\u7f51\u683c'))))),
 
           h('div', { className: 'dshv-pane dshv-right', style: inspectorOpen && doc ? undefined : { display: 'none' } },
             detail
