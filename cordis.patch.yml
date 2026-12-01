@@ -1,6 +1,15 @@
+# 面板 + 工具分两行：管理面板里会显示成两个组件
+#   行 1  local-visio       面板（画布、属性、标签、悬浮球）
+#   行 2  dsh-visio/tools   四个分组工具（visio_view / visio_draw / visio_connect / visio_export）
+# 行标题由 DSH 用「包名/子路径」生成，无法本地化。
 - insert:
     - id: local-visio
       name: 'dsh-visio'
       config:
         # 是否把 visio 画图工具注册给 Agent；面板里的 Agent 开关可随时运行时切换
         agentTool: true
+- insert:
+    - id: local-visio-tools
+      name: 'dsh-visio/tools'
+      config:
+        enabled: true

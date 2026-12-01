@@ -23,7 +23,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { buildHandlers } from './lib/actions.js'
-import { readAgentPref, registerAgentTool, writeAgentPref } from './lib/agent-tool.js'
+import { agentLinked, notifyAgentToggle, readAgentPref, registerAgentTool, writeAgentPref } from './lib/agent-tool.js'
 import { disposePools, engineFingerprint, pythonOf, runBridge } from './lib/bridge.js'
 import { formatState } from './lib/format.js'
 import { json, readBody, route, sameOrigin } from './lib/http.js'
@@ -40,47 +40,10 @@ const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'))
 export function apply(ctx, config = {}) {
   ctx.effect(() => () => disposePools(), 'dsh-visio: bridge pool')
 
-  // The drawing tool is optional: some people want the panel only.  The switch
-  // lives in the panel header; the choice is persisted under ~/.dsh.
-  // `linked` = the Host has a tools service and our four tools are registered;
-  // without it the panel still edits drawings, the agent just cannot see them.
-  const agentState = { enabled: config.agentTool === false ? false : readAgentPref(), dispose: null, linked: false }
-  let toolCtxRef = null
-  const syncAgentTool = () => {
-    if (toolCtxRef === null) return
-    if (agentState.enabled) {
-      if (agentState.dispose !== null) return
-      try {
-        const dispose = registerAgentTool(toolCtxRef, config)
-        agentState.dispose = typeof dispose === 'function' ? dispose : null
-        agentState.linked = agentState.dispose !== null
-      } catch (error) {
-        try {
-          toolCtxRef.logger('dsh-visio').warn(`agent tool not registered: ${messageOf(error)}`)
-        } catch {
-          /* logging is optional */
-        }
-      }
-    } else if (agentState.dispose !== null) {
-      try { agentState.dispose() } catch { /* ignore */ }
-      agentState.dispose = null
-      agentState.linked = false
-    }
-  }
-  ctx.inject(['tools'], (toolCtx) => {
-    toolCtxRef = toolCtx
-    toolCtx.effect(() => {
-      syncAgentTool()
-      return () => {
-        if (agentState.dispose !== null) {
-          try { agentState.dispose() } catch { /* ignore */ }
-        }
-        agentState.dispose = null
-        agentState.linked = false
-        toolCtxRef = null
-      }
-    }, 'dsh-visio: agent tool')
-  })
+  // The four visio tools are their own bundle row (tools/index.js): the plugin
+  // page lists the panel and the tools as two components. This half only owns
+  // the switch and reports what that row is doing.
+  const agentEnabled = () => (config.agentTool === false ? false : readAgentPref())
 
   ctx.inject(['webServer'], (hostCtx) => {
     const webServer = hostCtx.webServer
@@ -119,7 +82,7 @@ export function apply(ctx, config = {}) {
       // so /op never existed — the panel showed "HTTP 405" next to "HTTP 404".
       route(ctx, `${ROUTE_PREFIX}/agent`, ['GET', 'POST'], async ({ method, request, response }) => {
         if (method === 'GET') {
-          json(response, 200, { ok: true, enabled: agentState.enabled, linked: agentState.linked })
+          json(response, 200, { ok: true, enabled: agentEnabled(), linked: agentLinked() })
           return
         }
         if (!sameOrigin(request)) {
@@ -127,10 +90,11 @@ export function apply(ctx, config = {}) {
           return
         }
         const body = await readBody(request)
-        agentState.enabled = body.enabled !== false
-        writeAgentPref(agentState.enabled)
-        syncAgentTool()
-        json(response, 200, { ok: true, enabled: agentState.enabled, linked: agentState.linked })
+        const enabled = body.enabled !== false
+        writeAgentPref(enabled)
+        // The tools row listens on this bus and registers/unregisters right away.
+        notifyAgentToggle(enabled)
+        json(response, 200, { ok: true, enabled, linked: agentLinked() })
       }),
       route(ctx, `${ROUTE_PREFIX}/op`, ['POST'], async ({ request, response }) => {
         if (!sameOrigin(request)) {
@@ -157,4 +121,4 @@ export function apply(ctx, config = {}) {
 export const internals = {
   engineFingerprint, runBridge, formatState, pythonOf, defaultFolder, disposePools,
   toolParameters, buildHandlers, PathStops, guardRequest, rememberPaths, TOOL_PARAMS,
-  registerTool: registerAgentTool }
+  registerTool: registerAgentTool, agentLinked, notifyAgentToggle }

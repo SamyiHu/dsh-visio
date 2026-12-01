@@ -16,6 +16,7 @@ import { dirname, extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { apply } from '../index.js'
+import { apply as applyTools } from '../tools/index.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = dirname(HERE)
@@ -32,19 +33,24 @@ const routes = new Map()
 const toolDefs = []
 let registered = null
 
+const toolsService = {
+  register(def) { toolDefs.push(def); return () => { const i = toolDefs.indexOf(def); if (i >= 0) toolDefs.splice(i, 1) } },
+  effect(fn) { fn(); return () => {} },
+  logger: () => ({ warn: (message) => console.error('[warn]', message) }),
+}
+
 const ctx = {
   effect(fn) { const dispose = fn(); return typeof dispose === 'function' ? dispose : () => {} },
   get(name) {
     if (name === 'workingDirectory') return { defaultDirectory: OUT }
+    if (name === 'tools') return toolsService
     return undefined
   },
   inject(deps, callback) {
     if (deps.includes('tools') && !process.env.E2E_NO_TOOLS) {
       const tools = {
-        register(def) { toolDefs.push(def); return () => {} },
-        effect(fn) { fn(); return () => {} },
-        logger: () => ({ warn: (message) => console.error('[warn]', message) }),
-        get: (name) => (name === 'tools' ? tools : undefined),
+        ...toolsService,
+        get: (name) => (name === 'tools' ? toolsService : undefined),
       }
       callback(tools)
     }
@@ -65,6 +71,8 @@ const ctx = {
 }
 
 apply(ctx, { defaultFolder: OUT })
+// The agent tools are their own bundle row, exactly as the plugin page shows them.
+if (!process.env.E2E_NO_TOOLS) applyTools(ctx, {})
 
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' }
 

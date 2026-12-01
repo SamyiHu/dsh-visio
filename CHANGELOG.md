@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Tools are their own component in the plugin page**: the bundle now inserts two rows —
+  `local-visio` (panel) and `local-visio-tools` (`dsh-visio/tools`, the four grouped tools) —
+  so Settings → Plugins lists them separately, like the UART plugin. The two rows share one
+  module instance: the panel switch publishes on a small bus and the tools row registers or
+  unregisters immediately; `agentLinked()` tells the panel whether the tools are really up.
 - **Panel shows the agent link state**: the header switch is now three-state — `Agent 已连接`
   (tools registered), `Agent 关` (user disabled) and `独立模式` (the Host exposed no tools
   service, so the panel still edits but the model cannot see the drawing). `/agent` reports a

@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { apply, internals } from '../index.js'
+import { apply as applyTools } from '../tools/index.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = dirname(HERE)
@@ -149,6 +150,27 @@ await check('tools: one grouped tool per domain, each advertising only its own a
   assert(missing.length === 0, 'actions with no tool: ' + missing.join(', '))
   assert(registered.every((definition) => /^visio_/.test(definition.name)),
     'tool names should be prefixed so the plugin page groups them')
+})
+
+await check('tools row: the panel switch unregisters and re-registers the four tools', async () => {
+  const registered = []
+  const toolsCtx = {
+    effect(fn) { const dispose = fn(); return typeof dispose === 'function' ? dispose : () => {} },
+    get: (name) => (name === 'tools' ? {
+      register(def) { registered.push(def); return () => { const i = registered.indexOf(def); if (i >= 0) registered.splice(i, 1) } },
+      effect(fn) { fn(); return () => {} },
+      logger: () => ({ warn: () => {} }),
+    } : undefined),
+    logger: () => ({ warn: () => {} }),
+  }
+  const stop = applyTools(toolsCtx, {})
+  assert(registered.length === 4, 'tools row should register four tools, saw ' + registered.length)
+  internals.agentLinked && assert(internals.agentLinked() === true, 'linked flag should be true')
+  internals.notifyAgentToggle(false)
+  assert(registered.length === 0, 'switching the agent off should unregister every tool')
+  internals.notifyAgentToggle(true)
+  assert(registered.length === 4, 'switching back on should register them again')
+  if (typeof stop === 'function') stop()
 })
 
 await check('fingerprint: every engine module is watched', () => {

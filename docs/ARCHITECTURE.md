@@ -46,6 +46,17 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 
 渲染管线的回归由三个测试把守：`test_svg_raster.py`（PNG 与 SVG 同源）、`test_master_geometry.py`（母版实例）、`test_group_render.py`（编组成员与旋转）。
 
+## 两个 bundle 行
+
+`cordis.patch.yml` 插入两行：`local-visio`（面板）和 `local-visio-tools`（`dsh-visio/tools`，四个工具）。DSH 的插件页按行显示组件，所以工具和面板在管理面板里是分开的两项。
+
+两行之间没有引用关系，只共享 `lib/agent-tool.js` 这一个模块实例：
+
+- `agentLinked()` 告诉面板工具是否真的注册上了（面板据此显示「已连接 / 独立模式」）；
+- `notifyAgentToggle(enabled)` 是面板开关 → 工具行的单向通知，工具行收到后同步注册/注销。
+
+面板行不再自己注册任何工具；`tools/index.js` 只做注册，动作表仍在 `lib/actions.js`。
+
 ## Agent 工具的分组
 
 41 个动作挂在 **4 个工具**上（和串口插件的三工具思路一致），分组表在 `lib/agent-tool.js#TOOL_GROUPS`：

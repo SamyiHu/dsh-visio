@@ -54,6 +54,17 @@
 3. **直接改图** — 点选形状改文字、位置、填充；拖图形边上的圆点拉出连线；空格 + 拖动平移，滚轮缩放，Ctrl+Z / Ctrl+D / Delete 照常。
 4. **让 Agent 画** — 直接说「画一张登录流程图」，模型调用的是同一个 `visio` 工具；标题栏的 **Agent** 开关可以随时收回这个权限（面板编辑不受影响）。
 
+## 插件页里的两个组件
+
+设置 → 插件 → dsh-visio 会列出**两个组件**（和串口插件一样）：
+
+| 组件 | 内容 |
+|---|---|
+| `Visio 图纸`（local-visio） | 面板：画布、属性检查器、标签、悬浮球、`/dsh-visio/*` 路由 |
+| `dsh-visio/tools`（local-visio-tools） | 四个分组工具 `visio_view` / `visio_draw` / `visio_connect` / `visio_export` |
+
+两行共享同一个开关：面板头部的 Agent 开关写 `~/.dsh/visio-agent.json`，工具行订阅同一个事件总线，立刻注册/注销工具。
+
 ## 安装
 
 **从插件市场安装（推荐）**：DSH 里打开 Settings → Plugins，搜 `dsh-visio` 点安装；或命令行：
