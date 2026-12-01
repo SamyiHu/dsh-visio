@@ -39,6 +39,9 @@ jobs:
         # malformed requests must fail cleanly, never with a traceback
         run: python tests/test_robustness.py
 
+      - name: Effect tests
+        run: python tests/test_effects.py
+
       - name: Media tests
         run: python tests/test_media.py
 

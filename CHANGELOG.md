@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Gradients, shadows and vertical text**: a two-stop linear gradient (`FillGradType`/`FillGradAngle` +
+  `FillBkgnd`) becomes a real SVG `<linearGradient>`; the PNG path paints it by blending a
+  rotated ramp inside the silhouette. `ShapeShdw*` draws a faded offset copy, and
+  `TextDirection` 1/2 wraps on the box height and rotates the run so it reads top-to-bottom.
+- **Rotated text is anchored properly in the raster**: the tile rotates about the text anchor (with
+  expansion) instead of its own corner, so labels on rotated shapes no longer drift.
 - **Embedded pictures render**: a shape with `<ForeignData>` pointing at `visio/media/*` now
   draws that bitmap (inlined as a `data:` URI, so the panel and the PNG path both show it);
   OLE objects get a dashed placeholder labelled OLE instead of an empty hole.

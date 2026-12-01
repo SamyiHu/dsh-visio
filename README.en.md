@@ -181,18 +181,12 @@ The published package ships `tests/`, so the suite can run straight from `node_m
 
 ## Limitations
 
-- **The preview is an SVG approximation, and it says where**: embedded pictures render, OLE objects
-  show a labelled placeholder and an amber `preview approximates` chip lists the gaps (gradients,
-  vertical text, shadows) via `previewGaps`. Text now wraps on real font metrics
-  (`engine/text_metrics.py`, Latin breaks at spaces), but line spacing and word-breaking still
-  differ from Visio's layout engine; skew is read from `SkewX`/`SkewY` cells (Visio has no such
-  cell - only some generators write it).
-- **PNG export paints the same SVG as the panel**; the only difference is fonts (DejaVu is
-  wider than Segoe UI / Microsoft YaHei when those are missing).
-- **The undo stack is persisted** (`%TEMP%\dsh-visio-history\<hash>`, 25 steps) and survives a
-  restart; `.bak-<timestamp>` beside the file still covers on-disk rollback.
-- **`set_cell` no longer drops a formula silently**: a formula-bearing cell is refused unless
-  `force=true`; write or keep one with the new `set_formula` action.
+- **The preview is an SVG approximation, and it says where**: embedded pictures, linear gradients,
+  drop shadows and vertical text all render now (two-stop gradients, offset silhouettes, rotated
+  runs); OLE objects show a labelled placeholder. What is still approximated or missing (pattern
+  fills, bullets, deep theme inheritance) is listed in `previewGaps` and shown as an amber
+  chip in the panel. Text wraps on real font metrics, but line spacing and word-breaking still
+  differ from Visio.
 - **Saves take an advisory lock**: a `*.dsh-visio.lock` file appears beside the drawing while it
   is written and expires after 120s, so two DSH windows or agents cannot clobber each other -
   Visio does not honour it, so do not edit the same file there. `.vsdm` macros never run but a

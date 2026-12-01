@@ -2073,10 +2073,41 @@ class Vsdx:
         except (TypeError, ValueError):
             weight = None
 
+        gradient = None
+        try:
+            grad_type = int(float(str(raw("FillGradType") or 0)))
+        except (TypeError, ValueError):
+            grad_type = 0
+        if grad_type and fill:
+            try:
+                angle = float(str(raw("FillGradAngle") or 0))
+            except (TypeError, ValueError):
+                angle = 0.0
+            back = _hex6(str(raw("FillBkgnd") or "")) or fill
+            gradient = {"type": grad_type, "angle": angle, "from": fill, "to": back}
+
+        shadow = None
+        try:
+            shdw_type = int(float(str(raw("ShapeShdwType") or 0)))
+        except (TypeError, ValueError):
+            shdw_type = 0
+        if shdw_type:
+            try:
+                dx = float(str(raw("ShdwOffsetX") or 0.08))
+            except (TypeError, ValueError):
+                dx = 0.08
+            try:
+                dy = float(str(raw("ShdwOffsetY") or -0.08))
+            except (TypeError, ValueError):
+                dy = -0.08
+            shadow = {"color": _hex6(str(raw("ShdwForegnd") or "")) or "#9AA3AF", "dx": dx, "dy": dy}
+
         return {
             "fill": fill,
             "line": line,
             "text": text_color,
+            "gradient": gradient,
+            "shadow": shadow,
             "font_pt": font_pt,
             "weight_in": weight,
             "pattern": str(scalar("LinePattern", "1")),
@@ -2698,6 +2729,21 @@ class Vsdx:
                            % (bb["x"] + bb["w"] / 2.0, H - (bb["y"] + bb["h"] / 2.0),
                               max(0.06, min(0.18, bb["h"] / 4.0))))
             pattern = str(st.get("pattern") or "1")
+            gradient = st.get("gradient")
+            if gradient and pattern != "0":
+                gid = "dshv-grad-%s" % _esc(s["id"])
+                ang = math.radians(gradient.get("angle") or 0.0)
+                half = 0.5
+                x1 = half - half * math.cos(ang)
+                y1 = half + half * math.sin(ang)
+                x2 = half + half * math.cos(ang)
+                y2 = half - half * math.sin(ang)
+                out.append('<defs><linearGradient id="%s" x1="%0.3f" y1="%0.3f" x2="%0.3f" y2="%0.3f">'
+                           '<stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/>'
+                           '</linearGradient></defs>'
+                           % (gid, x1, y1, x2, y2, gradient.get("from") or fill,
+                              gradient.get("to") or gradient.get("from") or fill))
+                fill = "url(#%s)" % gid
             paths = self.geometry_paths(s["id"], page)
             if paths and pattern == "0":
                 out.append('<rect x="%0.3f" y="%0.3f" width="%0.3f" height="%0.3f" fill="transparent" stroke="none"/>'
@@ -2706,7 +2752,24 @@ class Vsdx:
                 # Text-only shape: no box of its own, but keep a click target.
                 out.append('<rect x="%0.3f" y="%0.3f" width="%0.3f" height="%0.3f" fill="transparent" stroke="none"/>'
                            % (x, y, bb["w"], bb["h"]))
+            shadow = st.get("shadow")
             for p in paths:
+                if shadow and not p["no_fill"] and pattern != "0":
+                    # A cheap, honest drop shadow: the same silhouette, offset and faded.
+                    if "ellipse" in p:
+                        cx0, cy0, rx, ry = p["ellipse"]
+                        out.append('<ellipse cx="%0.4f" cy="%0.4f" rx="%0.4f" ry="%0.4f" fill="%s" '
+                                   'fill-opacity="0.30" stroke="none"/>'
+                                   % (cx0 + shadow["dx"], H - (cy0 + shadow["dy"]), rx, ry, shadow["color"]))
+                    else:
+                        pts0 = p["pts"]
+                        sd = "M %0.4f %0.4f" % (pts0[0][0] + shadow["dx"], H - (pts0[0][1] + shadow["dy"]))
+                        for px, py in pts0[1:]:
+                            sd += " L %0.4f %0.4f" % (px + shadow["dx"], H - (py + shadow["dy"]))
+                        if p.get("closed"):
+                            sd += " Z"
+                        out.append('<path d="%s" fill="%s" fill-opacity="0.30" stroke="none"/>'
+                                   % (sd, shadow["color"]))
                 fill_attr = "none" if (p["no_fill"] or pattern == "0") else fill
                 if p["no_line"] or weight <= 0:
                     stroke_attr = ' stroke="none"'
@@ -2736,6 +2799,9 @@ class Vsdx:
                 raw_lines = s["text"].split("\n")[:8]
                 info = self.shape(s["id"], page)
                 cells = info["cells"]
+                # TextDirection 1/2 = Visio's vertical text box: it wraps on the
+                # box height and each line is rotated around its anchor.
+                vertical = str(cells.get("TextDirection") or "0") not in ("0", "")
                 tb = {}
                 for sec in (info.get("sections") or {}).get("TextBlock") or []:
                     tb.update(sec.get("cells") or {})
@@ -2760,6 +2826,11 @@ class Vsdx:
                 except (TypeError, ValueError):
                     tw = bb["w"]
                 tw = max(0.25, min(tw, bb["w"]) - lm - rm)
+                if vertical:
+                    # A vertical text box runs down the shape: the line budget is
+                    # the box HEIGHT, otherwise a tall label wraps after 4 letters.
+                    run_len = min(float(cells.get("TxtHeight") or 0) or bb["h"], bb["h"])
+                    tw = max(0.25, run_len - tm - bm)
                 font_pt = st.get("font_pt")
                 fs = (font_pt / 72.0) if font_pt else max(0.06, min(0.22, bb["h"] / (len(raw_lines) + 1.6)))
                 em = max(_text_em(ln) for ln in raw_lines) or 1.0
@@ -2816,6 +2887,10 @@ class Vsdx:
                         ty = float(cells["TxtPinY"]) + float(cells.get("PinY") or 0) - float(cells.get("LocPinY") or 0)
                 except (KeyError, TypeError, ValueError):
                     tx, ty = bb["x"] + bb["w"] / 2, bb["y"] + bb["h"] / 2
+                if vertical:
+                    # A vertical text box is centred on the box and the run rotates
+                    # about that point (TxtPin* would put it beside the shape).
+                    tx, ty = bb["x"] + bb["w"] / 2.0, bb["y"] + bb["h"] / 2.0
                 # VerticalAlign: 0 top, 1 middle, 2 bottom (Visio default is middle).
                 block_h = len(lines) * fs * 1.35
                 top_edge = bb["y"] + bb["h"] - tm
@@ -2841,8 +2916,10 @@ class Vsdx:
                         if run_text.strip() and run_text.strip() == ln.strip() and run_color:
                             fill = run_color
                             break
-                    out.append('<text x="%0.4f" y="%0.4f" font-size="%0.4f" fill="%s" text-anchor="middle" dominant-baseline="middle">%s</text>'
-                               % (tx, H - ty + (i - (len(lines) - 1) / 2.0) * fs * 1.35, fs, fill, _esc(ln[:120])))
+                    y_line = H - ty + (i - (len(lines) - 1) / 2.0) * fs * 1.35
+                    rot = (' transform="rotate(90 %0.4f %0.4f)"' % (tx, H - ty)) if vertical else ''
+                    out.append('<text x="%0.4f" y="%0.4f" font-size="%0.4f" fill="%s" text-anchor="middle" dominant-baseline="middle"%s>%s</text>'
+                               % (tx, y_line, fs, fill, rot, _esc(ln[:120])))
             if show_ids:
                 out.append('<text x="%0.3f" y="%0.3f" font-size="0.09" fill="#C0392B" text-anchor="start">#%s</text>'
                            % (x, y - 0.03, s["id"]))

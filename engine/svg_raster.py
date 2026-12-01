@@ -253,6 +253,7 @@ class Painter:
         self.layer = Image.new("RGBA", (self.width, self.height), (0, 0, 0, 0))
         self.draw = ImageDraw.Draw(self.layer)
         self.markers = {}
+        self.gradients = {}
         self.font_cache = {}
 
     # -- helpers ------------------------------------------------------------
@@ -286,8 +287,23 @@ class Painter:
     # -- entry points -------------------------------------------------------
     def run(self):
         for marker in self.root.iter():
-            if marker.tag.replace(SVG_NS, "") == "marker":
+            tag = marker.tag.replace(SVG_NS, "")
+            if tag == "marker":
                 self.markers[marker.get("id")] = marker
+            elif tag == "linearGradient":
+                stops = []
+                for stop in marker:
+                    if stop.tag.replace(SVG_NS, "") != "stop":
+                        continue
+                    colour = _rgba(stop.get("stop-color"), _float(stop.get("stop-opacity"), 1.0))
+                    if colour is not None:
+                        stops.append((_float(stop.get("offset"), 0.0), colour))
+                if stops:
+                    self.gradients[marker.get("id")] = {
+                        "x1": _float(marker.get("x1"), 0.0), "y1": _float(marker.get("y1"), 0.0),
+                        "x2": _float(marker.get("x2"), 1.0), "y2": _float(marker.get("y2"), 0.0),
+                        "stops": stops,
+                    }
         self.walk(self.root, Matrix())
         self.image.alpha_composite(self.layer)
         return self.image.convert("RGB").resize(
@@ -332,9 +348,15 @@ class Painter:
         points = [matrix.point(x, y), matrix.point(x + w, y),
                   matrix.point(x + w, y + h), matrix.point(x, y + h)]
         device = [self.device(matrix, px, py) for px, py in points]
-        fill = _rgba(element.get("fill"), _float(element.get("fill-opacity"), 1.0))
+        raw_fill = element.get("fill") or ""
+        fill = raw_fill if raw_fill.startswith("url(#") else _rgba(raw_fill, _float(element.get("fill-opacity"), 1.0))
         if fill is not None:
-            self.draw.polygon(device, fill=fill)
+            if isinstance(fill, str):
+                xs = [p[0] for p in device]
+                ys = [p[1] for p in device]
+                self._gradient(fill, device, (min(xs), min(ys), max(xs), max(ys)))
+            else:
+                self.draw.polygon(device, fill=fill)
         stroke, width = self._stroke(element, matrix)
         if stroke is not None:
             self.draw.line(device + [device[0]], fill=stroke, width=width, joint="curve")
@@ -375,7 +397,8 @@ class Painter:
         self._arrow(element, matrix, points, stroke, width)
 
     def paint_path(self, element, matrix):
-        fill = _rgba(element.get("fill"), _float(element.get("fill-opacity"), 1.0))
+        raw_fill = element.get("fill") or ""
+        fill = raw_fill if raw_fill.startswith("url(#") else _rgba(raw_fill, _float(element.get("fill-opacity"), 1.0))
         stroke, width = self._stroke(element, matrix)
         if fill is None and stroke is None:
             return
@@ -386,7 +409,12 @@ class Painter:
                 continue
             device = [self.device(matrix, x, y) for x, y in points]
             if fill is not None and (closed or len(points) > 2):
-                self.draw.polygon(device, fill=fill)
+                if isinstance(fill, str):
+                    xs = [p[0] for p in device]
+                    ys = [p[1] for p in device]
+                    self._gradient(fill, device, (min(xs), min(ys), max(xs), max(ys)))
+                else:
+                    self.draw.polygon(device, fill=fill)
             if stroke is not None:
                 if dash:
                     on = dash[0] * self.scale
@@ -419,6 +447,50 @@ class Painter:
             tile = tile.rotate(-angle, resample=Image.BICUBIC, expand=True)
         self.layer.alpha_composite(tile, (int(round(px)), int(round(py))))
 
+    def _gradient(self, fill, device_points, box):
+        """Paint a linear gradient inside a polygon (SVG objectBoundingBox)."""
+        if not isinstance(fill, str) or not fill.startswith("url(#"):
+            return False
+        key = fill[5:].rstrip(")")
+        grad = self.gradients.get(key)
+        if not grad:
+            return False
+        left, top, right, bottom = (int(round(v)) for v in box)
+        w, h = right - left, bottom - top
+        if w <= 0 or h <= 0:
+            return False
+        dx = (grad["x2"] - grad["x1"]) * w
+        dy = (grad["y2"] - grad["y1"]) * h
+        if abs(dx) < 1e-6 and abs(dy) < 1e-6:
+            return False
+        angle = math.degrees(math.atan2(dy, dx))
+        # Image.linear_gradient runs top->bottom; rotate a SQUARE ramp along the
+        # gradient vector and crop the middle, so no transparent corner survives.
+        side = int(math.ceil(math.hypot(w, h)))
+        ramp = Image.linear_gradient("L").resize((side, side), Image.BILINEAR)
+        ramp = ramp.rotate(angle - 90, resample=Image.BILINEAR)
+        if angle > 90 or angle < -180:
+            ramp = Image.eval(ramp, lambda value: 255 - value)
+        left_crop = (side - w) // 2
+        top_crop = (side - h) // 2
+        ramp = ramp.crop((left_crop, top_crop, left_crop + w, top_crop + h))
+        stops = grad["stops"]
+        base = Image.new("RGBA", (w, h), stops[0][1])
+        previous = 0.0
+        for offset, colour in stops[1:]:
+            low = int(round(previous * 255))
+            span = max(1, int(round(offset * 255)) - low)
+            layer = Image.new("RGBA", (w, h), colour)
+            # the ramp (0..255) becomes the blend factor across this stop's band
+            mask = ramp.point(lambda value, low=low, span=span:
+                              max(0, min(255, int(round((value - low) * 255.0 / span)))))
+            base = Image.composite(layer, base, mask)
+            previous = offset
+        shape = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(shape).polygon([(x - left, y - top) for x, y in device_points], fill=255)
+        self.layer.paste(base, (left, top), shape)
+        return True
+
     def paint_text(self, element, matrix):
         text = "".join(element.itertext())
         if not text.strip():
@@ -435,29 +507,36 @@ class Painter:
         ascent, descent = font.getmetrics()
         box = font.getbbox(text)
         text_w = box[2] - box[0]
-        pad = max(2, int(round((ascent + descent) * 0.25)))
-        tile_w = max(1, int(text_w + pad * 2))
-        tile_h = max(1, int(ascent + descent + pad * 2))
-        tile = Image.new("RGBA", (tile_w, tile_h), (0, 0, 0, 0))
-        # 'ls' = left of the baseline: the tile then has a known baseline row,
-        # which is what text-anchor / dominant-baseline are defined against.
-        ImageDraw.Draw(tile).text((pad - box[0], pad + ascent), text, font=font, fill=colour, anchor="ls")
-        px, py = self.device(matrix, x, y)
+        pad = max(4, int(round((ascent + descent) * 0.35)))
+        tile = Image.new("RGBA", (max(1, int(text_w + pad * 2)), max(1, int(ascent + descent + pad * 2))), (0, 0, 0, 0))
+        # The anchor point inside the tile: horizontal by text-anchor, vertical by
+        # dominant-baseline (middle = the middle of the ascent/descent box).
+        ax = pad + (text_w / 2.0 if anchor == "middle" else (text_w if anchor == "end" else 0.0))
         if baseline in ("middle", "central"):
-            shift_y = -(pad + ascent) + (ascent - descent) / 2.0
+            ay = pad + (ascent - descent) / 2.0
         elif baseline in ("hanging", "text-top"):
-            shift_y = -(pad + ascent) + ascent
+            ay = pad + ascent
         else:
-            shift_y = -(pad + ascent)
-        offset_x = text_w / 2.0 if anchor == "middle" else (text_w if anchor == "end" else 0.0)
+            ay = pad + ascent
+        # "ls"/"ms"/"rs" = left/centre/right of the baseline: ax IS the anchor
+        anchor_code = {"middle": "ms", "end": "rs"}.get(anchor, "ls")
+        ImageDraw.Draw(tile).text((ax, ay), text, font=font, fill=colour, anchor=anchor_code)
+        px, py = self.device(matrix, x, y)
         angle = matrix.angle()
+        anchor_x, anchor_y = ax, ay
         if abs(angle) > 0.01:
+            # Rotate with expansion (the run must not be clipped) and track where
+            # the anchor lands, so it still sits exactly on (px, py).
+            theta = math.radians(-angle)
+            cos_t, sin_t = math.cos(theta), math.sin(theta)
+            old_cx, old_cy = tile.width / 2.0, tile.height / 2.0
+            new_w = int(abs(tile.width * cos_t) + abs(tile.height * sin_t)) + 2
+            new_h = int(abs(tile.width * sin_t) + abs(tile.height * cos_t)) + 2
+            rel_x, rel_y = anchor_x - old_cx, anchor_y - old_cy
+            anchor_x = new_w / 2.0 + (rel_x * cos_t + rel_y * sin_t)
+            anchor_y = new_h / 2.0 + (-rel_x * sin_t + rel_y * cos_t)
             tile = tile.rotate(-angle, resample=Image.BICUBIC, expand=True)
-            self.layer.alpha_composite(tile, (int(round(px - offset_x - tile_w / 2.0)),
-                                              int(round(py - tile_h / 2.0 + shift_y))))
-        else:
-            self.layer.alpha_composite(tile, (int(round(px - offset_x - pad)),
-                                              int(round(py + shift_y))))
+        self.layer.alpha_composite(tile, (int(round(px - anchor_x)), int(round(py - anchor_y))))
 
     # -- placing ------------------------------------------------------------
     def _place_tile(self, tile, matrix, cx, cy):
