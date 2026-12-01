@@ -262,7 +262,7 @@ class Vsdx:
         except (TypeError, ValueError):
             return 0.0
 
-    def ports(self, sh, ox: float, oy: float):
+    def ports(self, sh, ox: float, oy: float, fallback: bool = True):
         """The connection points a connector end may glue to, in sheet coordinates.
 
         Visio stores them as Connection rows relative to the shape origin; when a
@@ -281,6 +281,8 @@ class Vsdx:
                     continue
         if pts:
             return pts
+        if not fallback:
+            return []
         try:
             w = float(_cellv(sh, "Width") or 0)
             h = float(_cellv(sh, "Height") or 0)
@@ -361,7 +363,7 @@ class Vsdx:
                 # The panel used to guess four bbox midpoints, which disagree with
                 # the real Connection rows whenever a shape has them, so the drop
                 # marker sat somewhere other than where the end actually landed.
-                "ports": ([] if is_connector else self.ports(sh, pinx - locx, piny - locy)),
+                "ports": self.ports(sh, pinx - locx, piny - locy, fallback=not is_connector),
                 "props": props,
             })
         return out
@@ -543,6 +545,39 @@ class Vsdx:
 
     def set_cell(self, shape_id, cell: str, value, page: int = 1):
         return self.set_cells(shape_id, {cell: value}, page)
+
+    def add_port(self, shape_id, x: float = 0.5, y: float = 0.5, page: int = 1) -> dict:
+        """Add a connection point to a shape — the junction you glue extra lines to.
+
+        x/y are fractions of the shape box (0.5, 0.5 = the middle of a line), which
+        is friendlier than Visio's absolute local inches.
+        """
+        part, root = self._page_root(page)
+        target = None
+        for sh, _parent, _depth in self._iter_shapes(root.find(_v("Shapes"))):
+            if str(sh.get("ID")) == str(shape_id):
+                target = sh
+                break
+        if target is None:
+            raise VsdxError("shape %s not found on page %d" % (shape_id, page))
+        try:
+            w = float(_cellv(target, "Width") or 0)
+            h = float(_cellv(target, "Height") or 0)
+        except ValueError:
+            w = h = 0.0
+        section = None
+        for sec in target.findall(_v("Section")):
+            if sec.get("N") == "Connection":
+                section = sec
+                break
+        if section is None:
+            section = ET.SubElement(target, _v("Section"), {"N": "Connection"})
+        row = ET.SubElement(section, _v("Row"), {"T": str(len(section.findall(_v("Row")))), "IX": "0"})
+        for name, value in (("X", round(float(x) * w, 6)), ("Y", round(float(y) * h, 6)),
+                            ("DirX", 0), ("DirY", 0), ("Type", 0)):
+            cell = ET.SubElement(row, _v("Cell"), {"N": name, "V": str(value)})
+        self._write_page(part, root)
+        return {"x": round(float(x) * w, 4), "y": round(float(y) * h, 4)}
 
     def set_bullet(self, shape_id, on: bool = True, char: str = "\u2022", page: int = 1) -> bool:
         """Turn the first paragraph's bullet on/off (Paragraph section, row 0)."""
@@ -3160,6 +3195,7 @@ class Vsdx:
             out.append("</g>")
         _line_out = out
         out = []
+        _drawn_routes = []
         for s in shapes:
             if not s["connector"]:
                 continue
@@ -3193,9 +3229,8 @@ class Vsdx:
                         and (abs(pts_[0][0] - pts_[-1][0]) > 1e-4
                              or abs(pts_[0][1] - pts_[-1][1]) > 1e-4))
             if distinct:
-                d = "M %0.4f %0.4f" % (pts_[0][0], H - pts_[0][1])
-                for px, py in pts_[1:]:
-                    d += " L %0.4f %0.4f" % (px, H - py)
+                d = _path_with_jumps(pts_, _drawn_routes, H)
+                _drawn_routes.append(pts_)
                 # LinePattern 2 = dashed: a rework / return link in a process map.
                 _dash = ' stroke-dasharray="0.24 0.15"' if str(cst.get('pattern') or '1') == '2' else ''
                 out.append('<path d="%s" fill="none" stroke="%s" %s%s marker-start="%s" '
@@ -3481,6 +3516,50 @@ def route_page(shapes):
         claimed[b].add(sb)
         routes[c["id"]] = _ortho(boxes[a], boxes[b], sa, sb)
     return routes
+
+
+def _path_with_jumps(pts, others, flip, radius=0.07):
+    """Path string for a connector, hopping over lines it crosses.
+
+    Points are in sheet coordinates (y up); flip converts to SVG.  Only
+    right-angle crossings hop - the Visio line-jump convention.
+    """
+    def svg(p):
+        return (p[0], flip - p[1])
+
+    d = "M %0.4f %0.4f" % svg(pts[0])
+    for (a, b) in zip(pts, pts[1:]):
+        (x1, y1), (x2, y2) = a, b
+        horizontal = abs(y1 - y2) < 1e-9
+        vertical = abs(x1 - x2) < 1e-9
+        cuts = []
+        if horizontal or vertical:
+            for other in others:
+                for (oa, ob) in zip(other, other[1:]):
+                    (ox1, oy1), (ox2, oy2) = oa, ob
+                    if horizontal and abs(ox1 - ox2) < 1e-9:
+                        if min(x1, x2) < ox1 < max(x1, x2) and min(oy1, oy2) < y1 < max(oy1, oy2):
+                            cuts.append(ox1)
+                    elif vertical and abs(oy1 - oy2) < 1e-9:
+                        if min(y1, y2) < oy1 < max(y1, y2) and min(ox1, ox2) < x1 < max(ox1, ox2):
+                            cuts.append(oy1)
+        forward = (x2 > x1) if horizontal else (y2 > y1)
+        cuts.sort(reverse=not forward)
+        for cut in cuts:
+            if horizontal:
+                step = radius if x2 > x1 else -radius
+                d += " L %0.4f %0.4f" % svg((cut - step, y1))
+                mid = svg((cut, y1))
+                d += " Q %0.4f %0.4f %0.4f %0.4f" % (mid[0], mid[1] - radius * 1.6,
+                                                     svg((cut + step, y1))[0], svg((cut + step, y1))[1])
+            else:
+                step = radius if y2 > y1 else -radius
+                d += " L %0.4f %0.4f" % svg((x1, cut - step))
+                mid = svg((x1, cut))
+                d += " Q %0.4f %0.4f %0.4f %0.4f" % (mid[0] - radius * 1.6, mid[1],
+                                                     svg((x1, cut + step))[0], svg((x1, cut + step))[1])
+        d += " L %0.4f %0.4f" % svg(b)
+    return d
 
 
 def _text_em(text: str) -> float:

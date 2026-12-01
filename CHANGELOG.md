@@ -4,6 +4,17 @@
 
 _Nothing yet._
 
+## 1.24.9 — 2026-12-01
+
+### Added
+
+- **Line jumps**: where one connector's right-angle run crosses another connector, the later
+  one hops over it with a small quadratic bump — the standard "these two cross, they are not
+  connected" notation. The bump is a Q curve, so the PNG raster paints it too.
+- **Junctions on a line**: a line can carry connection points now (Visio's Connection section).
+  Select a line or connector, the inspector has a 汇合点 block with 在中间加汇合点; afterwards other
+  connectors can glue to that point (the drop marker snaps to it like any other port).
+
 ## 1.24.8 — 2026-12-01
 
 ### Fixed

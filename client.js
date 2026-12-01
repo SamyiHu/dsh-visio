@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'dsh-visio'
     const POLL_MS = 2500
     // Bumped with every release: the footer shows it, so a stale bundle is obvious.
-    const CLIENT_BUILD = '1.24.8'
+    const CLIENT_BUILD = '1.24.9'
 
     // Preferences live in localStorage, which throws in private mode and when the
     // host disables storage. One guarded wrapper keeps every call site honest and
@@ -176,6 +176,9 @@ window.__ModuleLoader__.load({
       textLayout: '文字排版',
       verticalText: '竖排文字',
       bullets: '项目符号',
+      junction: '汇合点',
+      addJunction: '在中间加汇合点',
+      junctionHint: '别的线可以粘到这个点上',
       fill: '填充',
       line: '线条',
       linePattern: '线型',
@@ -393,6 +396,9 @@ window.__ModuleLoader__.load({
       textLayout: 'Text layout',
       verticalText: 'Vertical text',
       bullets: 'Bullets',
+      junction: 'Junction',
+      addJunction: 'Add a junction',
+      junctionHint: 'Other lines can glue to this point',
       fill: 'Fill',
       line: 'Line',
       linePattern: 'Line pattern',
@@ -1489,6 +1495,12 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         const current = docRef.current
         if (!current || !selectedRef.current) return
         runOp({ action: 'move', path: current.path, page: current.page, shape_id: selectedRef.current, ...geometry })
+      }, [runOp])
+
+      const commitAddPort = useCallback(() => {
+        const current = docRef.current
+        if (!current || !selectedRef.current) return
+        runOp({ action: 'add_port', path: current.path, page: current.page, shape_id: selectedRef.current, x: 0.5, y: 0.5 })
       }, [runOp])
 
       const commitParagraph = useCallback((bullet) => {
@@ -3179,6 +3191,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                   onCommitText: commitText,
                   onCommitCell: commitCell,
                   onCommitParagraph: commitParagraph,
+                  onAddPort: commitAddPort,
                   onCommitMove: commitMove,
                   onCommitLine: commitLine,
                   onSetProp: setProp,
@@ -3284,7 +3297,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 
     /* ------------------------------------------------------------ inspector */
 
-    function ShapeInspector({ t, doc, shape, detail, onCommitText, onCommitCell, onCommitParagraph, onCommitMove, onCommitLine, onSetProp, onDelete, onConnect, onRouteStyle, onEndDirection, onDeselect }) {
+    function ShapeInspector({ t, doc, shape, detail, onCommitText, onCommitCell, onCommitParagraph, onAddPort, onCommitMove, onCommitLine, onSetProp, onDelete, onConnect, onRouteStyle, onEndDirection, onDeselect }) {
       const [text, setText] = useState(detail.text || '')
       const [propName, setPropName] = useState('')
       const [propValue, setPropValue] = useState('')
@@ -3509,6 +3522,13 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                 h(ColorField, { label: t('shadowColor'), value: detail.cells && detail.cells.ShdwForegnd,
                   onCommit: (v) => onCommitCell({ ShdwForegnd: v }) }))
             : null),
+
+        detail.type === 'Shape' && shape && (shape.line || shape.connector)
+          ? h('div', { className: 'dshv-section' },
+              h('div', { className: 'dshv-sectionTitle' }, t('junction')),
+              h('div', { className: 'dshv-hint' }, t('junctionHint')),
+              h(Btn, { small: true, onClick: onAddPort }, t('addJunction')))
+          : null,
 
         h('div', { className: 'dshv-section' },
           h('div', { className: 'dshv-sectionTitle' }, t('textLayout')),

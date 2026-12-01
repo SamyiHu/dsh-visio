@@ -1137,6 +1137,36 @@ class ConnectorEndpointTests(unittest.TestCase):
         self.assertAlmostEqual(float(after["BeginX"]), begin_x + 1.0, places=3)
 
 
+class LineJumpAndJunctionTests(unittest.TestCase):
+    def setUp(self):
+        shutil.rmtree(OUT, ignore_errors=True)
+        os.makedirs(OUT, exist_ok=True)
+        self.path = os.path.join(OUT, "cross.vsdx")
+        blank_doc.create(self.path, 8.5, 5.5)
+        doc = Vsdx(self.path)
+        a = doc.add_shape(1, 0.5, 4.0, 1.0, 0.6, "A")
+        b = doc.add_shape(1, 7.0, 4.0, 1.0, 0.6, "B")
+        self.h = doc.connect(a, b)
+        doc.set_line(self.h, 1.0, 3.0, 7.5, 3.0)
+        doc.save(backup=False)
+
+    def test_a_crossing_gets_a_jump(self):
+        from vsdx_core import _path_with_jumps
+        # a horizontal run crossed by a vertical one: the path must hop
+        d = _path_with_jumps([(0.0, 0.0), (10.0, 0.0)], [[(5.0, -1.0), (5.0, 1.0)]], flip=20.0)
+        self.assertIn(" Q ", d)
+        # a run that crosses nothing stays a straight line
+        clean = _path_with_jumps([(0.0, 0.0), (10.0, 0.0)], [[(5.0, 2.0), (5.0, 4.0)]], flip=20.0)
+        self.assertNotIn(" Q ", clean)
+
+    def test_a_line_can_carry_a_junction(self):
+        doc = Vsdx(self.path)
+        doc.add_port(self.h, 0.5, 0.5)
+        doc.save(backup=False)
+        shape = next(x for x in Vsdx(self.path).shapes(1) if x["id"] == self.h)
+        self.assertTrue(shape["ports"], "a line with a Connection row should expose ports")
+
+
 class LabelDragTests(unittest.TestCase):
     def test_dragging_a_label_replaces_an_inherited_pin(self):
         """TxtPinX/TxtPinY are often Inh from the master; a drag must win."""

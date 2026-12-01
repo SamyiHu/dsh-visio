@@ -525,6 +525,19 @@ def action_set_cells(req):
     return build_state(path, page, sid, notice="已更新 %d 个单元格" % changed, saved=True)
 
 
+def action_add_port(req):
+    """Add a junction (connection point) to a shape or line."""
+    path = drawing_path(req.get("path"))
+    doc = load_doc(path)
+    page = page_of(req.get("page"), doc.pages)
+    sid = text(req.get("shape_id"), "shape_id", 40)
+    x = number(req.get("x") if req.get("x") is not None else 0.5, "x")
+    y = number(req.get("y") if req.get("y") is not None else 0.5, "y")
+    doc.add_port(sid, x, y, page)
+    save_doc(doc, req.get("backup", True))
+    return build_state(path, page, sid, notice="已加汇合点", saved=True)
+
+
 def action_paragraph(req):
     """Bullet on/off for a shape's first paragraph (the panel's checkbox)."""
     path = drawing_path(req.get("path"))
@@ -1747,7 +1760,8 @@ ACTIONS = {
     "set_text": action_set_text,
     "set_cells": action_set_cells,
     "set_formula": action_set_cells,
-    "paragraph": action_paragraph,   # same handler: writes formulas instead of literals
+    "paragraph": action_paragraph,
+    "add_port": action_add_port,   # same handler: writes formulas instead of literals
     "set_prop": action_set_prop,
 
     # shapes
