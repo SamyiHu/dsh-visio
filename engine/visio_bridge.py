@@ -47,11 +47,14 @@ BAD_NAME = re.compile(r'[\\/:*?"<>|\r\n\t]')
 CELL_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,63}$")
 
 
+# ---- request validation ---------------------------------------------------
+
 class BadRequest(Exception):
     pass
 
 
 def text(value, field: str, limit: int = 4000) -> str:
+    """Required string: None reads as "", anything else is a BadRequest."""
     if value is None:
         return ""
     if not isinstance(value, str):
@@ -62,6 +65,7 @@ def text(value, field: str, limit: int = 4000) -> str:
 
 
 def number(value, field: str):
+    """Required finite number in ±1e6, else BadRequest (never a silent NaN)."""
     try:
         out = float(value)
     except (TypeError, ValueError):
@@ -72,6 +76,7 @@ def number(value, field: str):
 
 
 def drawing_path(value, must_exist: bool = True) -> str:
+    """Absolute .vsdx/.vsdm path; refuses other suffixes and missing files."""
     if not isinstance(value, str) or not value.strip():
         raise BadRequest("path is required")
     path = os.path.abspath(value.strip())
@@ -84,6 +89,7 @@ def drawing_path(value, must_exist: bool = True) -> str:
 
 
 def page_of(value, pages) -> int:
+    """1-based page number clamped into the document, 1 when unusable."""
     try:
         page = int(value or 1)
     except (TypeError, ValueError):
@@ -92,6 +98,7 @@ def page_of(value, pages) -> int:
 
 
 def props_of(detail) -> dict:
+    """Flatten the Property section into {name: value} for the panel inspector."""
     out = {}
     for section in detail.get("sections", {}).get("Property", []):
         for row in section.get("rows", []):
@@ -129,6 +136,8 @@ def detail_of(doc, shape_id, page: int):
         "sections": sorted({str(k) for k in (det.get("sections") or {}).keys()}),
     }
 
+
+# ---- document cache and undo history --------------------------------------
 
 _DOC_CACHE = {}
 _CACHE_LIMIT = 8
@@ -262,6 +271,8 @@ def save_doc(doc, backup: bool) -> None:
     except OSError:
         forget_doc(doc.path)
 
+
+# ---- read-only actions ----------------------------------------------------
 
 def action_ping(_req):
     return {"ok": True, "engine": ENGINE_VERSION, "python": sys.version.split()[0]}
@@ -678,6 +689,8 @@ def action_shape_save(req):
         json.dump(data, fh, ensure_ascii=False, indent=2)
     return {'ok': True, 'name': name, 'path': path, 'rendered': True}
 
+# ---- write actions --------------------------------------------------------
+
 def action_add_shape(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
@@ -749,6 +762,8 @@ def action_normalize(req):
     return build_state(path, page, None,
                        notice="已修复 %d 个单元格的单位标注" % report["cells"], saved=True)
 
+
+# ---- export, snapshot and rendering ---------------------------------------
 
 def export_out(req, path: str, want: str) -> str:
     """Resolve an export target and refuse anything that is not a *want* file.
@@ -924,6 +939,8 @@ def action_validate(req):
             "connectors": len([s for s in shapes if s["connector"]])}
 
 
+# ---- geometry helpers -----------------------------------------------------
+
 def _segment_hits_box(x1, y1, x2, y2, box, pad=0.0, steps=24):
     """True when the segment passes through the box (sampled, good enough for a warning)."""
     bx1, by1 = box["x"] + pad, box["y"] + pad
@@ -944,6 +961,8 @@ def _point_in_box(x, y, box, pad=0.0):
            (box["y"] - pad) <= y <= (box["y"] + box["h"] + pad)
 
 
+
+# ---- stencil sheets -------------------------------------------------------
 
 def _sheet_png(masters, out_path, cols=4, tile=220):
     """Contact sheet: every master drawn in its own tile, labelled."""
@@ -1555,36 +1574,44 @@ def action_reglue(req):
 
 
 ACTIONS = {
+    # session and reads
     "ping": action_ping,
     "list": action_list,
-    "create": action_create,
     "open": action_open,
     "render": action_open,
     "svg": action_svg,
-    "undo": action_undo,
-    "stencils": action_stencil_list,
-    "stencil_add": action_stencil_add,
-    "kinds": action_shape_kinds,
-    "redo": action_redo,
     "stat": action_stat,
     "text": action_text,
     "get_shape": action_get_shape,
-    "set_text": action_set_text,
-    "set_cells": action_set_cells,
-    "move": action_move,
-    "set_prop": action_set_prop,
-    "add_shape": action_add_shape,
+    "kinds": action_shape_kinds,
     "shape_list": action_shape_list,
     "guide": action_guide,
+    "capabilities": action_capabilities,
+
+    # page and document writes
+    "create": action_create,
+    "undo": action_undo,
+    "redo": action_redo,
+    "normalize": action_normalize,
+    "delete": action_delete,
+    "duplicate": action_duplicate,
+    "move": action_move,
     "align": action_align,
-    "audit_full": action_audit_full,
+    "set_text": action_set_text,
+    "set_cells": action_set_cells,
+    "set_prop": action_set_prop,
+
+    # shapes
+    "add_shape": action_add_shape,
     "shape_save": action_shape_save,
     "add_line": action_add_line,
     "set_line": action_set_line,
+    "swimlane": action_swimlane,
+
+    # connectors
     "connect": action_connect,
     "connect_styled": action_connect_styled,
     "add_anchor": action_add_anchor,
-    "swimlane": action_swimlane,
     "probe": action_probe,
     "bend": action_bend,
     "move_segment": action_move_segment,
@@ -1594,16 +1621,19 @@ ACTIONS = {
     "route_style": action_route_style,
     "set_route": action_set_route,
     "clear_route": action_clear_route,
-    "duplicate": action_duplicate,
-    "delete": action_delete,
-    "normalize": action_normalize,
-    "export": action_export,
     "move_label": action_move_label,
+
+    # diagnostics
     "validate": action_validate,
+    "audit_full": action_audit_full,
+
+    # stencils and export
+    "stencils": action_stencil_list,
+    "stencil_add": action_stencil_add,
     "stencil_info": action_stencil_info,
     "stencil_sheet": action_stencil_sheet,
+    "export": action_export,
     "snapshot": action_snapshot,
-    "capabilities": action_capabilities,
 }
 
 
