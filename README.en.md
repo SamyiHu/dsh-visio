@@ -182,11 +182,10 @@ The published package ships `tests/`, so the suite can run straight from `node_m
 ## Limitations
 
 - **The preview is an SVG approximation, and it says where**: embedded pictures, linear gradients,
-  drop shadows and vertical text all render now (two-stop gradients, offset silhouettes, rotated
-  runs); OLE objects show a labelled placeholder. What is still approximated or missing (pattern
-  fills, bullets, deep theme inheritance) is listed in `previewGaps` and shown as an amber
-  chip in the panel. Text wraps on real font metrics, but line spacing and word-breaking still
-  differ from Visio.
+  drop shadows, vertical text, hatch patterns and paragraph bullets all render; style resolution
+  follows StyleSheet inheritance chains down to the base sheet. What stays approximate (two-stop
+  gradients, offset-only shadows, line hatches) is listed in `previewGaps` and surfaced as an
+  amber chip in the panel; text metrics are real, line spacing and word-breaking are not Visio's.
 - **Saves take an advisory lock**: a `*.dsh-visio.lock` file appears beside the drawing while it
   is written and expires after 120s, so two DSH windows or agents cannot clobber each other -
   Visio does not honour it, so do not edit the same file there. `.vsdm` macros never run but a

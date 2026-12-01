@@ -254,6 +254,7 @@ class Painter:
         self.draw = ImageDraw.Draw(self.layer)
         self.markers = {}
         self.gradients = {}
+        self.patterns = {}
         self.font_cache = {}
 
     # -- helpers ------------------------------------------------------------
@@ -290,6 +291,19 @@ class Painter:
             tag = marker.tag.replace(SVG_NS, "")
             if tag == "marker":
                 self.markers[marker.get("id")] = marker
+            elif tag == "pattern":
+                background = None
+                fill = None
+                for child in marker:
+                    name = child.tag.replace(SVG_NS, "")
+                    if name == "rect":
+                        background = _rgba(child.get("fill"))
+                    elif name == "line":
+                        fill = _rgba(child.get("stroke"))
+                if background or fill:
+                    self.patterns[marker.get("id")] = {"bg": background or (255, 255, 255, 255),
+                                                       "fg": fill or (0, 0, 0, 255),
+                                                       "angle": marker.get("patternTransform") or ""}
             elif tag == "linearGradient":
                 stops = []
                 for stop in marker:
@@ -354,7 +368,9 @@ class Painter:
             if isinstance(fill, str):
                 xs = [p[0] for p in device]
                 ys = [p[1] for p in device]
-                self._gradient(fill, device, (min(xs), min(ys), max(xs), max(ys)))
+                box = (min(xs), min(ys), max(xs), max(ys))
+                if not self._gradient(fill, device, box):
+                    self._pattern_fill(fill, device, box)
             else:
                 self.draw.polygon(device, fill=fill)
         stroke, width = self._stroke(element, matrix)
@@ -412,7 +428,9 @@ class Painter:
                 if isinstance(fill, str):
                     xs = [p[0] for p in device]
                     ys = [p[1] for p in device]
-                    self._gradient(fill, device, (min(xs), min(ys), max(xs), max(ys)))
+                    box = (min(xs), min(ys), max(xs), max(ys))
+                    if not self._gradient(fill, device, box):
+                        self._pattern_fill(fill, device, box)
                 else:
                     self.draw.polygon(device, fill=fill)
             if stroke is not None:
@@ -489,6 +507,37 @@ class Painter:
         shape = Image.new("L", (w, h), 0)
         ImageDraw.Draw(shape).polygon([(x - left, y - top) for x, y in device_points], fill=255)
         self.layer.paste(base, (left, top), shape)
+        return True
+
+    def _pattern_fill(self, fill, device_points, box):
+        """Legacy FillPattern hatch: background colour plus evenly spaced lines."""
+        if not isinstance(fill, str) or not fill.startswith("url(#"):
+            return False
+        spec = self.patterns.get(fill[5:].rstrip(")"))
+        if not spec:
+            return False
+        left, top = int(round(box[0])), int(round(box[1]))
+        w, h = int(round(box[2] - box[0])), int(round(box[3] - box[1]))
+        if w <= 0 or h <= 0:
+            return False
+        tile = Image.new("RGBA", (w, h), spec["bg"])
+        draw = ImageDraw.Draw(tile)
+        step = max(4, int(round(0.08 * self.scale)))
+        horizontal = "90" in spec["angle"]
+        vertical = "0" in spec["angle"] or not spec["angle"]
+        width = max(1, int(round(0.012 * self.scale)))
+        if horizontal:
+            for y in range(0, h + step, step):
+                draw.line([(0, y), (w, y)], fill=spec["fg"], width=width)
+        elif vertical:
+            for x in range(0, w + step, step):
+                draw.line([(x, 0), (x, h)], fill=spec["fg"], width=width)
+        else:
+            for offset in range(-h, w + h, step):
+                draw.line([(offset, 0), (offset - h, h)], fill=spec["fg"], width=width)
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).polygon([(x - left, y - top) for x, y in device_points], fill=255)
+        self.layer.paste(tile, (left, top), mask)
         return True
 
     def paint_text(self, element, matrix):

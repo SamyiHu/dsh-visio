@@ -440,11 +440,17 @@ class Vsdx:
                 gaps["verticalText"] = gaps.get("verticalText", 0) + 1
             if str(cells.get("ShapeShdwType") or "0") not in ("0", ""):
                 gaps["shadow"] = gaps.get("shadow", 0) + 1
+            try:
+                if int(float(str(cells.get("FillPattern") or 1))) > 1:
+                    gaps["pattern"] = gaps.get("pattern", 0) + 1
+            except (TypeError, ValueError):
+                pass
         notes = {
             "ole": "OLE 对象（表格/公式等）只显示占位框",
-            "gradient": "渐变填充按纯色近似",
-            "verticalText": "竖排文字按横排绘制",
-            "shadow": "形状阴影未绘制",
+            "pattern": "图案填充按线纹近似",
+            "gradient": "渐变按两色线性近似",
+            "verticalText": "竖排文字按旋转文本近似",
+            "shadow": "阴影按轮廓偏移近似",
         }
         return [{"kind": kind, "count": count, "note": notes.get(kind, kind)}
                 for kind, count in sorted(gaps.items())]
@@ -1907,6 +1913,11 @@ class Vsdx:
                     cells = {}
                     for c in sheet.findall(_v("Cell")):
                         cells[c.get("N")] = (c.get("V"), c.get("F"))
+                    # A sheet can itself inherit from another one: keep the refs so
+                    # style() can apply the whole chain (base first), not one level.
+                    based = [str(sheet.get(k)) for k in ("LineStyle", "FillStyle", "TextStyle")
+                             if str(sheet.get(k) or "") in ('',) or sheet.get(k)]
+                    cells["__based__"] = [b for b in based if b and b != str(sheet.get("ID"))]
                     sheets[str(sheet.get("ID"))] = cells
         except (VsdxError, ET.ParseError):
             pass
@@ -1958,9 +1969,19 @@ class Vsdx:
             sid = str((det.get("styles") or {}).get(key) or "")
             if sid and sid not in style_ids:
                 style_ids.append(sid)
+        def chain_of(sid):
+            """[base, ..., leaf] following StyleSheet -> StyleSheet references."""
+            out, seen = [], set()
+            while sid and sid in sheets and sid not in seen:
+                seen.add(sid)
+                out.append(sid)
+                refs = sheets[sid].get("__based__") or []
+                sid = refs[0] if refs else None
+            return out  # leaf first: raw() takes the first layer that defines a cell
+
         for sid in style_ids:
-            if sid in sheets:
-                layers.append(sheets[sid])
+            for layer_id in chain_of(sid):
+                layers.append({k: v for k, v in sheets[layer_id].items() if k != "__based__"})
         mid = det.get("master")
         mparts = self.masters()
         if mid and mid in mparts and mparts[mid].get("part"):
@@ -1970,7 +1991,7 @@ class Vsdx:
             style_cells.update(layer.keys())
         # "No Style" sheet is the last resort, never before the master
         if "0" in sheets:
-            layers.append(sheets["0"])
+            layers.append({k: v for k, v in sheets["0"].items() if k != "__based__"})
 
         def raw(name):
             """Cell value with Visio semantics: THEMEVAL / Themed -> theme, Inh -> next layer."""
@@ -2729,6 +2750,22 @@ class Vsdx:
                            % (bb["x"] + bb["w"] / 2.0, H - (bb["y"] + bb["h"] / 2.0),
                               max(0.06, min(0.18, bb["h"] / 4.0))))
             pattern = str(st.get("pattern") or "1")
+            # FillPattern > 1 is a legacy hatch (2..8 are line hatches at fixed
+            # angles); Visio keeps the two colours in FillForegnd/FillBkgnd.
+            pattern_index = 1
+            try:
+                pattern_index = int(float(str(cells.get("FillPattern") or 1)))
+            except (TypeError, ValueError):
+                pattern_index = 1
+            if pattern_index > 1 and pattern != "0":
+                pid = "dshv-pat-%s" % _esc(s["id"])
+                back = _hex6(str(cells.get("FillBkgnd") or "")) or "#FFFFFF"
+                angle = {2: 0, 3: 90, 4: 45, 5: 135, 6: 0, 7: 90, 8: 45}.get(pattern_index, 45)
+                out.append('<defs><pattern id="%s" width="0.08" height="0.08" patternUnits="userSpaceOnUse" '
+                           'patternTransform="rotate(%d)"><rect width="0.08" height="0.08" fill="%s"/>'
+                           '<line x1="0" y1="0" x2="0" y2="0.08" stroke="%s" stroke-width="0.012"/>'
+                           '</pattern></defs>' % (pid, angle, back, fill))
+                fill = "url(#%s)" % pid
             gradient = st.get("gradient")
             if gradient and pattern != "0":
                 gid = "dshv-grad-%s" % _esc(s["id"])
@@ -2796,8 +2833,24 @@ class Vsdx:
                         out.append('<path d="%s" fill="none" stroke="transparent" stroke-width="12" '
                                    'vector-effect="non-scaling-stroke" pointer-events="stroke"/>' % d)
             if s["text"]:
-                raw_lines = s["text"].split("\n")[:8]
                 info = self.shape(s["id"], page)
+                # Paragraph bullets: Visio keeps them as formatting, not as text,
+                # so a bulleted list used to render as plain lines.
+                bullets = {}
+                for sec in (info.get("sections") or {}).get("Paragraph") or []:
+                    for row in sec.get("rows") or []:
+                        row_cells = row.get("cells") or {}
+                        if str(row_cells.get("Bullet") or "0") in ("0", ""):
+                            continue
+                        try:
+                            index = int(row.get("row") or 0)
+                        except (TypeError, ValueError):
+                            index = 0
+                        bullets[index] = str(row_cells.get("BulletStr") or "\u2022")
+                raw_lines = []
+                for index, line in enumerate(s["text"].split("\n")[:8]):
+                    mark = bullets.get(index)
+                    raw_lines.append((mark + " " + line).strip() if mark else line)
                 cells = info["cells"]
                 # TextDirection 1/2 = Visio's vertical text box: it wraps on the
                 # box height and each line is rotated around its anchor.

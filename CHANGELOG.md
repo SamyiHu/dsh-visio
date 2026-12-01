@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Hatch patterns, bullets and style inheritance**: FillPattern 2-8 draw as SVG `<pattern>` hatches
+  (base colour plus lines at the pattern angle, painted in the PNG too); paragraphs with
+  `Bullet=1` get their `BulletStr` (default •) prefixed, since Visio keeps bullets as
+  formatting rather than text; and `style()` now walks StyleSheet -> StyleSheet references, so a
+  derived sheet inherits every cell it does not override.
 - **Gradients, shadows and vertical text**: a two-stop linear gradient (`FillGradType`/`FillGradAngle` +
   `FillBkgnd`) becomes a real SVG `<linearGradient>`; the PNG path paints it by blending a
   rotated ramp inside the silhouette. `ShapeShdw*` draws a faded offset copy, and
