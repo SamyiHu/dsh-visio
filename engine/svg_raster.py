@@ -20,6 +20,8 @@ contract that keeps the export honest.
 """
 from __future__ import annotations
 
+import base64
+import io
 import math
 import re
 import xml.etree.ElementTree as ET
@@ -307,6 +309,7 @@ class Painter:
             "line": self.paint_line,
             "path": self.paint_path,
             "text": self.paint_text,
+            "image": self.paint_image,
         }.get(tag)
         if handler is not None:
             handler(element, local)
@@ -393,6 +396,28 @@ class Painter:
                     self.draw.line(device, fill=stroke, width=width, joint="curve")
         if stroke is not None and polylines:
             self._arrow(element, matrix, polylines[-1][0] if len(polylines) == 1 else polylines[-1][0], stroke, width)
+
+    def paint_image(self, element, matrix):
+        """Embedded pictures arrive as data: URIs (the panel shows them too)."""
+        href = element.get("href") or element.get("{http://www.w3.org/1999/xlink}href")
+        if not href or not href.startswith("data:") or ";base64," not in href:
+            return
+        try:
+            payload = href.split(";base64,", 1)[1]
+            picture = Image.open(io.BytesIO(base64.b64decode(payload))).convert("RGBA")
+        except Exception:
+            return
+        x, y = _float(element.get("x")), _float(element.get("y"))
+        w, h = _float(element.get("width")), _float(element.get("height"))
+        if w <= 0 or h <= 0:
+            return
+        tile = picture.resize((max(1, int(round(w * self.scale))), max(1, int(round(h * self.scale)))),
+                              Image.LANCZOS)
+        px, py = self.device(matrix, x, y)
+        angle = matrix.angle()
+        if abs(angle) > 0.01:
+            tile = tile.rotate(-angle, resample=Image.BICUBIC, expand=True)
+        self.layer.alpha_composite(tile, (int(round(px)), int(round(py))))
 
     def paint_text(self, element, matrix):
         text = "".join(element.itertext())

@@ -195,6 +195,9 @@ def build_state(path: str, page=1, selected=None, notice: str = "", saved: bool 
         "svg": doc.to_svg(page, interactive=True, background=False),
         "saved": bool(saved),
         "notice": notice,
+        # What the preview knowingly approximates in this page (OLE, gradients…),
+        # so the panel and the model can say so instead of pretending.
+        "previewGaps": doc.preview_gaps(page),
         "mtime": os.path.getmtime(doc.path),
         "engine": ENGINE_VERSION,
         **_history_state(doc.path),

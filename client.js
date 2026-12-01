@@ -82,6 +82,7 @@ window.__ModuleLoader__.load({
       noDocTitle: '还没有打开图纸',
       noDocBody: '从左侧选择一个 .vsdx，或者新建一张空白图纸。预览、修改和保存都在这里完成，不需要安装 Visio。',
       tabClose: '关闭标签',
+      previewGaps: '预览近似',
       folderMissing: '这个目录不存在了，换一个目录或点「…」重新选择',
       inspectorNeedsDoc: '先打开一张图纸',
       followOn: '跟随工作目录',
@@ -275,6 +276,7 @@ window.__ModuleLoader__.load({
       noDocTitle: 'No drawing open',
       noDocBody: 'Pick a .vsdx on the left, or create a blank drawing. Preview, edits and saves all happen here — Visio is not required.',
       tabClose: 'Close tab',
+      previewGaps: 'Preview approximates',
       folderMissing: 'That folder is gone — pick another one with …',
       inspectorNeedsDoc: 'Open a drawing first',
       followOn: 'Follow workspace',
@@ -3149,6 +3151,12 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           !error && notice ? h('span', { className: 'ok' }, notice) : null,
           !error && !notice && !busy ? h('span', { className: 'dshv-statusText', title: doc ? doc.path : undefined }, doc ? doc.path : t('preview')) : null,
           config && config.pythonOk === false ? h('span', { className: 'err' }, t('pythonMissing')) : null,
+          doc && Array.isArray(doc.previewGaps) && doc.previewGaps.length
+            ? h('span', {
+                className: 'warn',
+                title: doc.previewGaps.map((gap) => gap.note).join('\n'),
+              }, t('previewGaps') + ' ' + doc.previewGaps.map((gap) => gap.kind + '×' + gap.count).join(' '))
+            : null,
           configError ? h('span', { className: 'err' }, configError) : null,
           h('span', { className: 'dshv-grow' }),
           doc ? h('span', { className: 'dshv-ver', title: t('shortcutHint') }, t('shortcutHint')) : null,
@@ -3578,6 +3586,10 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-field{margin-bottom:8px}
 .dshv-input{height:27px}
 /* status bar: the error is a dismissible chip, not a red line that never clears */
+.dshv-status .warn{display:inline-flex;align-items:center;gap:6px;max-width:72%;padding:3px 8px;border-radius:6px;
+  background:color-mix(in srgb, var(--dsw-alias-state-warn-primary,#B26A00) 10%, transparent);
+  border:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary,#B26A00) 28%, transparent);
+  color:var(--dsw-alias-state-warn-primary,#B26A00)}
 .dshv-status .err{display:inline-flex;align-items:center;gap:6px;max-width:72%;padding:3px 8px;border-radius:6px;
   background:rgba(229,72,77,.08);border:1px solid rgba(229,72,77,.22)}
 .dshv-status .dshv-errText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

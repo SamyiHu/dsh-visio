@@ -166,7 +166,7 @@ node tests/make_uicheck.mjs          # 生成右栏布局页，可在真浏览�
 
 ## 已知限制
 
-- **预览是 SVG 近似**：文字换行按真实字体度量算（`engine/text_metrics.py`，拉丁按空格断行），但行距/断词细节仍和 Visio 排版引擎有差；斜切读的是 `SkewX`/`SkewY` 单元格（Visio 本身没有这个单元格，只有部分生成器会写）。
+- **预览是 SVG 近似，但会明说哪里近似**：嵌入图片现在会画；OLE 对象显示占位框并在状态栏标 `预览近似`；渐变/竖排/阴影只做近似并在 `previewGaps` 里列出。文字换行按真实字体度量算（`engine/text_metrics.py`），行距/断词仍和 Visio 排版引擎有差；斜切读 `SkewX`/`SkewY` 单元格。
 - **PNG 导出和面板画同一张 SVG**，差异只在字体（本机缺 Segoe UI / 微软雅黑时回退 DejaVu，字略宽）。
 - **撤销栈持久化**（`%TEMP%\dsh-visio-history\<hash>`，25 步），引擎重启也在；磁盘回滚另有 `.bak-<时间戳>`。
 - **`set_cell` 不再静默删公式**：带公式的单元格会被拒绝，需要 `force=true` 才覆盖；保留/写公式用新动作 `set_formula`。

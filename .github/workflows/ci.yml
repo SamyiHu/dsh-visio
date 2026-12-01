@@ -39,6 +39,9 @@ jobs:
         # malformed requests must fail cleanly, never with a traceback
         run: python tests/test_robustness.py
 
+      - name: Media tests
+        run: python tests/test_media.py
+
       - name: Raster parity tests
         # PNG export must paint the same SVG the panel shows
         run: python tests/test_svg_raster.py

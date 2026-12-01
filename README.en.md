@@ -181,7 +181,9 @@ The published package ships `tests/`, so the suite can run straight from `node_m
 
 ## Limitations
 
-- **The preview is an SVG approximation**: text now wraps on real font metrics
+- **The preview is an SVG approximation, and it says where**: embedded pictures render, OLE objects
+  show a labelled placeholder and an amber `preview approximates` chip lists the gaps (gradients,
+  vertical text, shadows) via `previewGaps`. Text now wraps on real font metrics
   (`engine/text_metrics.py`, Latin breaks at spaces), but line spacing and word-breaking still
   differ from Visio's layout engine; skew is read from `SkewX`/`SkewY` cells (Visio has no such
   cell - only some generators write it).

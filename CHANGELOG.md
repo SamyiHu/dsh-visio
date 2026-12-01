@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Embedded pictures render**: a shape with `<ForeignData>` pointing at `visio/media/*` now
+  draws that bitmap (inlined as a `data:` URI, so the panel and the PNG path both show it);
+  OLE objects get a dashed placeholder labelled OLE instead of an empty hole.
+- **The preview says what it approximates**: `preview_gaps` scans a page for OLE objects,
+  gradient sections, vertical text and shape shadows; the state carries `previewGaps`, the
+  panel shows an amber `预览近似 …` chip with the notes on hover, and the tool text lists them.
 - **Skew**: `SkewX`/`SkewY` cells (degrees) now shear the outline around the shape centre, so
   drawings from generators that bend a shape no longer render as their bounding box.
 - **Concurrent saves are serialised**: every write takes an advisory `<file>.dsh-visio.lock`

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import os
+import base64
 import math
 import re
 import shutil
@@ -351,6 +352,7 @@ class Vsdx:
                 # Rotation in degrees, counter-clockwise like Visio.  It used to be
                 # dropped on the floor: the panel could not show or set it.
                 "angle": round(self._angle(sh), 4),
+                "foreign": self._foreign_of(sh, part),
                 "flipx": str(_cell(sh, "FlipX") or "0"),
                 "flipy": str(_cell(sh, "FlipY") or "0"),
                 # The points a connector end may land on, in sheet coordinates.
@@ -361,6 +363,21 @@ class Vsdx:
                 "props": props,
             })
         return out
+
+    def _foreign_of(self, sh, part: str):
+        """A shape's embedded picture / OLE object, resolved against the page rels."""
+        foreign = sh.find(_v("ForeignData"))
+        if foreign is None:
+            return None
+        rel = foreign.get("Rel") or foreign.get("{%s}id" % NS_R)
+        target = self._rels(part).get(rel) if rel else None
+        if not target:
+            return {"kind": "ole", "part": "", "rel": rel or ""}
+        resolved = os.path.normpath(os.path.join(os.path.dirname(part), target)).replace(chr(92), "/")
+        ext = os.path.splitext(resolved)[1].lower()
+        kind = "image" if ext in (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff") else "ole"
+        return {"kind": kind, "part": resolved, "rel": rel or ""}
+
 
     def _shape_info(self, sh, parent, depth):
         cells, formulas, units = {}, {}, {}
@@ -399,6 +416,38 @@ class Vsdx:
             },
             "sections": sections,
         }
+
+    #: Chromium-side notes the panel and the agent see: "the preview cannot
+    #: draw this" is better than a silently empty area.
+    def preview_gaps(self, page: int = 1):
+        """Constructs this renderer knowingly approximates or skips."""
+        gaps = {}
+        part = self.page_part(page)
+        root = self._xml(part)
+        for sh, _parent, _depth in self._iter_shapes(root.find(_v("Shapes"))):
+            info = self._shape_info(sh, _parent, _depth)
+            foreign = self._foreign_of(sh, part)
+            if foreign and foreign.get("kind") == "ole":
+                gaps["ole"] = gaps.get("ole", 0) + 1
+            for sec in sh.findall(_v("Section")):
+                name = sec.get("N")
+                if name in ("FillGradient", "LineGradient"):
+                    gaps["gradient"] = gaps.get("gradient", 0) + 1
+                if name == "TextBlock":
+                    continue
+            cells = info["cells"]
+            if str(cells.get("TextDirection") or "0") not in ("0", ""):
+                gaps["verticalText"] = gaps.get("verticalText", 0) + 1
+            if str(cells.get("ShapeShdwType") or "0") not in ("0", ""):
+                gaps["shadow"] = gaps.get("shadow", 0) + 1
+        notes = {
+            "ole": "OLE 对象（表格/公式等）只显示占位框",
+            "gradient": "渐变填充按纯色近似",
+            "verticalText": "竖排文字按横排绘制",
+            "shadow": "形状阴影未绘制",
+        }
+        return [{"kind": kind, "count": count, "note": notes.get(kind, kind)}
+                for kind, count in sorted(gaps.items())]
 
     def _shape_map(self, page: int = 1):
         """Every shape of one page, parsed once (rendering calls this per shape)."""
@@ -2626,6 +2675,28 @@ class Vsdx:
             except (TypeError, ValueError):
                 fill_op = 1.0
             fill_op = max(0.0, min(1.0, fill_op))
+            foreign = s.get("foreign") or {}
+            if foreign.get("kind") == "image" and foreign.get("part") in self.parts:
+                data = self.parts[foreign["part"]]
+                if len(data) <= 4 * 1024 * 1024:
+                    ext = os.path.splitext(foreign["part"])[1].lower()
+                    mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                            ".gif": "image/gif", ".bmp": "image/bmp",
+                            ".tif": "image/tiff", ".tiff": "image/tiff"}.get(ext, "image/png")
+                    out.append('<image x="%0.4f" y="%0.4f" width="%0.4f" height="%0.4f" '
+                               'preserveAspectRatio="none" href="data:%s;base64,%s"/>'
+                               % (x, y, bb["w"], bb["h"], mime,
+                                  base64.b64encode(data).decode("ascii")))
+            elif foreign.get("kind") == "ole":
+                # Nothing to draw without the original application: show where it
+                # sits instead of leaving a silent hole in the preview.
+                out.append('<rect x="%0.4f" y="%0.4f" width="%0.4f" height="%0.4f" '
+                           'fill="#F4F5F7" stroke="#9AA3AF" stroke-width="0.01" '
+                           'stroke-dasharray="0.06 0.04"/>' % (x, y, bb["w"], bb["h"]))
+                out.append('<text x="%0.4f" y="%0.4f" font-size="%0.4f" fill="#6B7280" '
+                           'text-anchor="middle" dominant-baseline="middle">OLE</text>'
+                           % (bb["x"] + bb["w"] / 2.0, H - (bb["y"] + bb["h"] / 2.0),
+                              max(0.06, min(0.18, bb["h"] / 4.0))))
             pattern = str(st.get("pattern") or "1")
             paths = self.geometry_paths(s["id"], page)
             if paths and pattern == "0":
