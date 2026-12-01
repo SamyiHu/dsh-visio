@@ -85,7 +85,7 @@ button in the header reopens it at any time ("Don't show again" only hides the c
 dsh plugin --profile desktop add dsh-visio
 ```
 
-npm package: <https://www.npmjs.com/package/dsh-visio> (`latest` = 1.24.1).
+npm package: <https://www.npmjs.com/package/dsh-visio> (see the npm page for `latest`).
 
 To see it under **Plugins → Discover**, add the community index source:
 

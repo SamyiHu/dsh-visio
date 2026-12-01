@@ -79,7 +79,7 @@
 dsh plugin --profile desktop add dsh-visio
 ```
 
-npm 包：<https://www.npmjs.com/package/dsh-visio>（`latest` = 1.24.1）。
+npm 包：<https://www.npmjs.com/package/dsh-visio>（`latest` 以 npm 页面为准）。
 
 想在 **Plugins → Discover / 插件市场** 里看到它，需要先给 DSH 加一个索引源：
 
