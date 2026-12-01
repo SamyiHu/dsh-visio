@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The folder follows the agent**: `/config` now reports the Host `workingDirectory`, and the
+  panel starts there instead of demanding a folder pick. A header toggle switches between
+  follow mode (default, re-checked every 5 s so a mid-session workspace change is picked up)
+  and manual mode (remembered). Picking a folder switches to manual by itself.
 - **Master instances render from the master**: a drawing made with a real Visio stencil has
   instances with no Geometry of their own, so the preview showed text only. `_master_geometry`
   now parses every Geometry section of the master (Rel* rows, absolute rows, Ellipse rows) and

@@ -27,7 +27,7 @@ import { readAgentPref, registerAgentTool, writeAgentPref } from './lib/agent-to
 import { disposePools, engineFingerprint, pythonOf, runBridge } from './lib/bridge.js'
 import { formatState } from './lib/format.js'
 import { json, readBody, route, sameOrigin } from './lib/http.js'
-import { defaultFolder, guardRequest, PathStops, rememberPaths } from './lib/paths.js'
+import { defaultFolder, guardRequest, PathStops, rememberPaths, workspaceFolder } from './lib/paths.js'
 import { TOOL_PARAMS, toolParameters } from './lib/schema.js'
 import { BadRequest, messageOf } from './lib/util.js'
 
@@ -100,6 +100,9 @@ export function apply(ctx, config = {}) {
         json(response, 200, {
           ok: true,
           defaultFolder: folder,
+          // The agent's own working directory: the panel follows it by default,
+          // so a drawing the model just made is one click away without typing a path.
+          workspace: workspaceFolder(ctx),
           folderOk,
           python: pythonOf(config),
           pythonOk,

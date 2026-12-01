@@ -59,8 +59,7 @@ Select a connector to change its end directions and line style:
 The first time you open the panel, the empty canvas carries a four-step card; the **?**
 button in the header reopens it at any time ("Don't show again" only hides the card).
 
-1. **Pick a folder** — choose one in the top left; its `.vsdx` files appear in the left pane.
-   The panel may only write inside folders you have opened — that is the path guard's edge.
+1. **Pick a folder** — the panel follows the agent's working directory by default, so those `.vsdx` files are already listed (use … to switch). It may only write inside folders you opened — that is the path guard's edge.
 2. **Open or create** — open a file, or create a blank drawing. Saves write back in place and
    leave a `<name>.bak-<timestamp>` beside it.
 3. **Edit on the canvas** — select a shape to change text, position and fill; drag the dots on

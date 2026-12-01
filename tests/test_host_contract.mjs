@@ -250,6 +250,8 @@ await check('routes: config and op register, and op does a real bridge round tri
   assert(configResult.status === 200, 'config status ' + configResult.status)
   assert(configResult.body.ok === true, 'config must report ok')
   assert(configResult.body.defaultFolder === out, 'config defaultFolder should follow the working directory')
+  assert(configResult.body.workspace === out,
+    'config workspace should report the agent working directory the panel follows')
   assert(configResult.body.pythonOk === true, 'the bridge ping must succeed')
   assert(/visio_bridge/.test(configResult.body.engine), 'config engine tag missing')
 

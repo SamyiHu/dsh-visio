@@ -36,6 +36,7 @@ window.__ModuleLoader__.load({
     // host disables storage. One guarded wrapper keeps every call site honest and
     // the panel working when storage is unavailable.
     const FOLDER_KEY = 'dsh-visio.folder'
+    const FOLLOW_KEY = 'dsh-visio.follow'
     const GUIDE_KEY = 'dsh-visio.guide'
     const store = {
       get(key, fallback = '') {
@@ -75,11 +76,14 @@ window.__ModuleLoader__.load({
       noFiles: '这个文件夹里没有 .vsdx 文件',
       noDocTitle: '还没有打开图纸',
       noDocBody: '从左侧选择一个 .vsdx，或者新建一张空白图纸。预览、修改和保存都在这里完成，不需要安装 Visio。',
+      followOn: '跟随 Agent 目录',
+      followOff: '手动目录',
+      followTip: '默认使用 Agent 当前的工作目录，模型刚生成的图纸会直接出现在列表里；手动选目录后改为手动模式',
       guideOpen: '查看新手指引',
       guideTitle: '四步画出第一张图',
       guideIntro: '跟着走一遍，后面就都是肌肉记忆了。',
       guideStep1: '选文件夹',
-      guideStep1Body: '点左上角「选择文件夹」，左侧会列出里面的 .vsdx。',
+      guideStep1Body: '面板默认跟随 Agent 的工作目录，左侧直接列出里面的 .vsdx；要换目录点「…」。',
       guideStep2: '打开或新建',
       guideStep2Body: '点一个文件打开，或「新建」一张空白图纸；保存写回原文件，并自动留 .bak 备份。',
       guideStep3: '直接改图',
@@ -259,11 +263,14 @@ window.__ModuleLoader__.load({
       noFiles: 'No .vsdx files in this folder',
       noDocTitle: 'No drawing open',
       noDocBody: 'Pick a .vsdx on the left, or create a blank drawing. Preview, edits and saves all happen here — Visio is not required.',
+      followOn: 'Following agent folder',
+      followOff: 'Manual folder',
+      followTip: 'Uses the agent\'s working directory, so a drawing the model just made is already listed. Picking a folder switches to manual.',
       guideOpen: 'Open the quick start guide',
       guideTitle: 'Four steps to your first drawing',
       guideIntro: 'Walk through it once; the rest is muscle memory.',
       guideStep1: 'Pick a folder',
-      guideStep1Body: 'Choose a folder in the top left — its .vsdx files appear in the left pane.',
+      guideStep1Body: 'The panel follows the agent\'s working directory, so its .vsdx files are already listed; use … to switch folders.',
       guideStep2: 'Open or create',
       guideStep2Body: 'Open a file, or create a blank drawing. Saves write back in place and keep a bounded .bak history.',
       guideStep3: 'Edit on the canvas',
@@ -971,6 +978,13 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const [tourBox, setTourBox] = useState(null)
       // The onboarding card shows until the user dismisses it once (per browser).
       const [guideSeen, setGuideSeen] = useState(() => store.get(GUIDE_KEY) === 'done')
+      // Follow mode: the panel mirrors the agent's workspace instead of a folder
+      // the user picked once and forgot about.
+      const [followWorkspace, setFollowWorkspace] = useState(() => store.get(FOLLOW_KEY, '1') !== '0')
+      const setFollow = useCallback((next) => {
+        setFollowWorkspace(next)
+        store.set(FOLLOW_KEY, next ? '1' : '0')
+      }, [])
       const dismissGuide = () => { store.set(GUIDE_KEY, 'done'); setGuideSeen(true) }
       const startTour = () => { setGuideOpen(false); setTourStep(0) }
       const finishTour = () => { store.set(GUIDE_KEY, 'done'); setGuideSeen(true); setTourStep(-1) }
@@ -1065,6 +1079,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const selectedRef = useRef(null)
       useEffect(() => { docRef.current = doc }, [doc])
       useEffect(() => { selectedRef.current = selected }, [selected])
+      const folderRef = useRef(folder)
+      useEffect(() => { folderRef.current = folder }, [folder])
 
       /* ---- commands: every edit is one bridge call, then a state refresh ---- */
 
@@ -1154,8 +1170,10 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             const result = await getJson(`${ROUTE}/config`)
             if (cancelled) return
             setConfig(result)
-            let last = result.defaultFolder
-            last = store.get(FOLDER_KEY, last)
+            // Follow mode starts in the agent's workspace; manual mode remembers
+            // the folder the user picked.
+            const workspace = result.workspace || result.defaultFolder
+            const last = followWorkspace ? workspace : store.get(FOLDER_KEY, result.defaultFolder)
             setFolderDraft(last || '')
             if (last) await loadFolder(last)
           } catch (err) {
@@ -1164,7 +1182,25 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         })()
         return () => { cancelled = true }
 
-      }, [loadFolder])
+      }, [loadFolder, followWorkspace])
+
+      // The agent can switch workspace mid-session; following it must not need a
+      // restart.  Cheap poll, and only while follow mode is on.
+      useEffect(() => {
+        if (!followWorkspace) return undefined
+        const timer = setInterval(async () => {
+          try {
+            const result = await getJson(`${ROUTE}/config`)
+            const workspace = result.workspace || result.defaultFolder
+            setConfig(result)
+            if (workspace && workspace !== folderRef.current) {
+              setFolderDraft(workspace)
+              await loadFolder(workspace)
+            }
+          } catch { /* best effort */ }
+        }, 5000)
+        return () => clearInterval(timer)
+      }, [followWorkspace, loadFolder])
 
       useEffect(() => {
         let cancelled = false
@@ -1253,11 +1289,19 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const chooseFolder = useCallback(async () => {
         try {
           const picked = await pickFolder()
-          if (picked) await loadFolder(picked)
+          if (picked) {
+            setFollow(false)
+            await loadFolder(picked)
+          }
         } catch (err) {
           setFilesError(err instanceof Error ? err.message : String(err))
         }
-      }, [pickFolder, loadFolder])
+      }, [pickFolder, loadFolder, setFollow])
+
+      const openFolderManually = useCallback(async (target) => {
+        setFollow(false)
+        await loadFolder(target)
+      }, [loadFolder, setFollow])
 
       const shape = useMemo(() => {
         if (!doc || !selected) return null
@@ -2727,17 +2771,24 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         h('div', { className: 'dshv-body' },
           h('div', { className: 'dshv-pane dshv-left', style: treeOpen ? undefined : { display: 'none' } },
             h('div', { className: 'dshv-section', 'data-tour': 'folder' },
-              h('div', { className: 'dshv-sectionTitle' }, t('folder')),
+              h('div', { className: 'dshv-sectionTitle dshv-sectionTitleRow' },
+                h('span', null, t('folder')),
+                h('button', {
+                  type: 'button',
+                  className: 'dshv-linkBtn',
+                  title: t('followTip'),
+                  onClick: () => setFollow(!followWorkspace),
+                }, (followWorkspace ? '✓ ' : '') + (followWorkspace ? t('followOn') : t('followOff')))),
               h('div', { className: 'dshv-row' },
                 h('input', {
                   className: 'dshv-input',
                   value: folderDraft,
                   spellCheck: false,
                   onChange: (e) => setFolderDraft(e.target.value),
-                  onKeyDown: (e) => { if (e.key === 'Enter') loadFolder(e.currentTarget.value) },
+                  onKeyDown: (e) => { if (e.key === 'Enter') openFolderManually(e.currentTarget.value) },
                 }),
                 h(Btn, { small: true, onClick: chooseFolder, title: t('chooseFolder') }, '…'),
-                h(Btn, { small: true, onClick: () => loadFolder(folderDraft), disabled: filesBusy }, t('openFile')))),
+                h(Btn, { small: true, onClick: () => openFolderManually(folderDraft), disabled: filesBusy }, t('openFile')))),
             h('div', { className: 'dshv-tabs' },
               h('button', { type: 'button', className: `dshv-tab${tab === 'shapes' ? ' active' : ''}`, onClick: () => setTab('shapes') }, t('shapes')),
               h('button', { type: 'button', className: `dshv-tab${tab === 'pages' ? ' active' : ''}`, onClick: () => setTab('pages') }, `${t('pages')}${doc && Array.isArray(doc.pages) ? ` (${doc.pages.length})` : ''}`)),
@@ -3411,6 +3462,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-shortcuts{margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);
   font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
 .dshv-guideActions{display:flex;align-items:center;gap:12px;margin-top:12px}
+.dshv-sectionTitleRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dshv-sectionTitleRow .dshv-linkBtn{margin:0;font-size:10px;font-weight:500;text-transform:none;
+  letter-spacing:0;color:var(--dshv-accent);white-space:nowrap}
 .dshv-guideActions .dshv-linkBtn{margin-top:0}
 
 /* ---- guided tour: a spotlight over the control each step talks about ---- */

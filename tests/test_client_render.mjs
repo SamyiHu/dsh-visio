@@ -140,6 +140,9 @@ for (const target of ['folder', 'files', 'canvas', 'agent']) {
   assert.equal(findAll(empty, (n) => n.props?.['data-tour'] === target).length, 1,
     'tour target missing: ' + target)
 }
+// The folder row must offer the follow-the-agent toggle
+assert.equal(findAll(empty, (n) => n.type === 'button' && String(n.props?.children || '').includes('followOn')).length, 1,
+  'follow-workspace toggle missing from the folder section')
 
 // ---- 2. loaded drawing + inspector ---------------------------------------
 const state = {
