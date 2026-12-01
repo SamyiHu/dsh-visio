@@ -20,6 +20,7 @@ import { apply as applyTools } from '../tools/index.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const OUT = join(HERE, '_out', 'scenarios')
+process.env.DSH_VISIO_AGENT_PREF = join(OUT, 'agent-pref.json')
 const ELSEWHERE = join(HERE, '_out', 'scenarios-outside')
 
 rmSync(join(HERE, '_out'), { recursive: true, force: true })

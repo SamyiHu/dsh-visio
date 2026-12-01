@@ -26,6 +26,14 @@
 - **Readable failures instead of tracebacks**: a missing stencil, a bad `align` mode, an
   impossible page size and a rasterisation that would need a gigapixel canvas now return a
   400 with a sentence; a missing `shape_id` is named instead of "shape  not found".
+- **A glyph the font cannot draw no longer kills the PNG export**: libraqm refuses a whole
+  text run when the font has no glyph for one character (an emoji on a box with no emoji
+  font), so `snapshot` died with "raqm_layout() failed" and wrote no image at all. The
+  renderer now drops just the characters it cannot shape.
+- **`npm test` no longer flips the machine's Agent switch**: the host-contract suite posted
+  `enabled: false` to `/agent`, which wrote the real `~/.dsh/visio-agent.json` and left the
+  visio tools unregistered. The preference path is overridable (`DSH_VISIO_AGENT_PREF`) and
+  every harness uses its own file.
 - **A crafted package cannot exhaust memory**: every part is loaded into memory for
   editing, so a 2 GB / 50 000-part zip used to be read before anything else happened. Parts,
   per-part size and total unpacked size are now bounded, and a file that is not a zip says

@@ -553,6 +553,28 @@ class Painter:
         self.layer.paste(tile, (left, top), mask)
         return True
 
+    @staticmethod
+    def _shapen(font, text):
+        """The part of `text` this font can actually lay out.
+
+        libraqm refuses the whole run when the font has no glyph for one of its
+        characters (an emoji on a box without an emoji font), and that used to
+        abort the entire PNG export with "raqm_layout() failed". Dropping the
+        unrenderable characters loses a glyph; losing the export is worse.
+        """
+        try:
+            font.getbbox(text)
+            return text
+        except Exception:
+            out = []
+            for char in text:
+                try:
+                    font.getbbox(char)
+                    out.append(char)
+                except Exception:
+                    out.append("?")
+            return "".join(out)
+
     def paint_text(self, element, matrix):
         text = "".join(element.itertext())
         if not text.strip():
@@ -562,6 +584,7 @@ class Painter:
         family = element.get("font-family") or (self.root.get("font-family") or "")
         bold = element.get("font-weight") in ("600", "700", "bold", "bolder")
         font = self.font(family, size * self.scale, bold, text)
+        text = self._shapen(font, text)
         anchor = element.get("text-anchor", "start")
         baseline = element.get("dominant-baseline", "alphabetic")
         x, y = _float(element.get("x")), _float(element.get("y"))
@@ -582,7 +605,11 @@ class Painter:
             ay = pad + ascent
         # "ls"/"ms"/"rs" = left/centre/right of the baseline: ax IS the anchor
         anchor_code = {"middle": "ms", "end": "rs"}.get(anchor, "ls")
-        ImageDraw.Draw(tile).text((ax, ay), text, font=font, fill=colour, anchor=anchor_code)
+        try:
+            ImageDraw.Draw(tile).text((ax, ay), text, font=font, fill=colour, anchor=anchor_code)
+        except Exception:
+            # Last resort: an unrenderable run must not take the whole export down.
+            return
         px, py = self.device(matrix, x, y)
         angle = matrix.angle()
         anchor_x, anchor_y = ax, ay

@@ -135,5 +135,24 @@ class RasterTests(unittest.TestCase):
                         "the page should be white")
 
 
+class UnshapableTextTests(unittest.TestCase):
+    """A font without glyphs for some characters must not abort the whole export.
+
+    libraqm refuses an entire run when the font cannot provide a glyph for one of
+    its characters (an emoji on a box with no emoji font), which used to raise
+    "raqm_layout() failed" out of `snapshot` — the drawing then had no PNG at all.
+    """
+
+    def test_an_emoji_does_not_abort_the_export(self):
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="0.6" '
+               'viewBox="0 0 2 0.6" font-family="DejaVu Sans">'
+               '<rect x="0" y="0" width="2" height="0.6" fill="#FFFFFF"/>'
+               '<text x="0.1" y="0.4" font-size="0.2" fill="#000000">\U0001F600 ok</text></svg>')
+        image = svg_raster.rasterize(svg, scale=96)
+        self.assertGreater(image.size[0], 0)
+        ink = sum(1 for value in image.convert("L").getdata() if value < 128)
+        self.assertGreater(ink, 20, "the export came out blank: the whole text run was dropped")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

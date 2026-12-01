@@ -13,6 +13,9 @@ import { apply, internals } from '../index.js'
 import { apply as applyTools } from '../tools/index.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
+// Never touch the real ~/.dsh/visio-agent.json: this suite flips the switch.
+process.env.DSH_VISIO_AGENT_PREF = join(HERE, '_out', 'agent-pref.json')
+rmSync(join(HERE, '_out', 'agent-pref.json'), { force: true })   // start from "enabled"
 const ROOT = dirname(HERE)
 const results = []
 

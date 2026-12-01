@@ -21,6 +21,7 @@ import { apply as applyTools } from '../tools/index.js'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = dirname(HERE)
 const OUT = join(HERE, '_out', 'e2e')
+process.env.DSH_VISIO_AGENT_PREF = join(OUT, 'agent-pref.json')
 const SELFTEST = process.argv.includes('--selftest')
 // The interactive harness wants a predictable URL; the self-test takes any free
 // port so it can run next to a live panel.
