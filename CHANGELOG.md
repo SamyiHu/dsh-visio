@@ -4,6 +4,16 @@
 
 _Nothing yet._
 
+## 1.24.4 — 2026-12-01
+
+### Fixed
+
+- **Master instances no longer crash the preview**: a leftover `self._master_outline()` call
+  (the method is `_master_geometry` since the refactor) raised `AttributeError` for every shape
+  that had a master id *and* its own geometry — which is most stencilled shapes in drawings made
+  in real Visio. It now compares against the master's point count and falls back only when the
+  local outline is thinner. Regression test included.
+
 ## 1.24.3 — 2026-12-01
 
 - **Hatch patterns, bullets and style inheritance**: FillPattern 2-8 draw as SVG `<pattern>` hatches

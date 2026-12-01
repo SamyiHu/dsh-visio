@@ -2378,9 +2378,13 @@ class Vsdx:
         master_id = sh.get("master") or cells.get("Master")
         need_master = len(spread) < 3
         if master_id and not need_master:
-            _found = self._master_outline(master_id)
-            if _found and len(spread) < len(_found[0]):
-                need_master = True
+            # A master instance can carry its own (thin) geometry: only fall back
+            # to the master when the local outline has fewer points than it does.
+            found_master = self._master_geometry(master_id)
+            if found_master:
+                master_points = sum(len(path.get("pts") or []) for path in found_master[0])
+                if len(spread) < master_points:
+                    need_master = True
         if need_master and master_id:
             # Two cases land here: our own generator can leave a broken local
             # Geometry (X rows only), and a drawing authored in Visio gives the

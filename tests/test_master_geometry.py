@@ -221,5 +221,30 @@ class MasterGeometryTests(unittest.TestCase):
         self.assertGreater(sum(corner), 735, "the diamond's bbox corner should stay empty")
 
 
+class MasterInstanceTests(unittest.TestCase):
+    def test_a_master_instance_with_its_own_geometry_does_not_crash(self):
+        """Regression: a stale self._master_outline() call broke every master
+        instance whose local geometry had more than two points."""
+        shutil.rmtree(OUT, ignore_errors=True)
+        os.makedirs(OUT, exist_ok=True)
+        path = os.path.join(OUT, "instance.vsdx")
+        blank_doc.create(path, 8.5, 5.5)
+        doc = Vsdx(path)
+        sid = doc.add_shape(1, 2, 2, 3, 2, "inst", kind="rect")
+        part, root = doc._page_root(1)
+        ns = "{http://schemas.microsoft.com/office/visio/2012/main}"
+        for shape in root.find(ns + "Shapes"):
+            if shape.get("ID") == sid:
+                shape.set("Master", "42")
+        doc._write_page(part, root)
+        doc.save(backup=False)
+
+        # No such master part: the local outline must be used, without raising.
+        paths = Vsdx(path).geometry_paths(sid, 1)
+        self.assertTrue(paths)
+        svg = Vsdx(path).to_svg(1, interactive=False)
+        self.assertIn("<path", svg)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
