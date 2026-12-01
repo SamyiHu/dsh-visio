@@ -3977,7 +3977,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
     function FloatingVisio(props) {
       const { t } = props
       const [open, setOpen] = useState(false)
-      // Same three-state orb as the UART plugin: round ball -> hover capsule ->
+      // Three-state orb: round ball -> hover capsule ->
       // click opens the floating window.  The position is stored as a viewport
       // FRACTION (not pixels), so CSS resolves it on every layout: shrinking or
       // growing the DSH window keeps the ball in the same relative place and it
@@ -4153,8 +4153,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       }))
 
       // Expand towards the side that has room: when the ball sits near the right
-      // edge, anchor its RIGHT edge so the capsule grows leftwards (the same rule
-      // the UART plugin uses); otherwise keep the left edge and grow rightwards.
+      // edge, anchor its RIGHT edge so the capsule grows leftwards; otherwise
+      // keep the left edge and grow rightwards.
       const bubblePxX = bubble.fx * window.innerWidth
       const roomRight = window.innerWidth - (bubblePxX + BUBBLE_SIZE) - 8
       const growLeft = roomRight < capsuleW - BUBBLE_SIZE

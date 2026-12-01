@@ -15,6 +15,9 @@ import visio_bridge as vb  # noqa: E402
 
 FIXTURES = os.path.join(ROOT, 'tests', 'fixtures')
 PATH = os.path.join(FIXTURES, 'connector.vsdx')
+# The state is replayed by tests/interactive.html, so it must not carry the
+# machine path it happened to be generated on.
+DISPLAY_ROOT = r'C:\Users\demo\Documents\dsh-visio'
 
 
 def build():
@@ -33,6 +36,8 @@ def build():
     state = vb.handle({'action': 'connect', 'path': PATH, 'page': 1,
                        'from': ids[0], 'to': ids[1], 'label': 'ab'})
     state = vb.build_state(PATH, 1, None)
+    state['path'] = os.path.join(DISPLAY_ROOT, 'tests', 'fixtures', 'connector.vsdx')
+    state['folder'] = os.path.join(DISPLAY_ROOT, 'tests', 'fixtures')
     payload = {'state': state, 'details': {}}
     for shape in state['shapes']:
         payload['details'][shape['id']] = vb.detail_of(vb.load_doc(PATH), shape['id'], 1)

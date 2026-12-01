@@ -35,13 +35,13 @@ const html = `<!doctype html><meta charset="utf-8">
   window.fetch = (url, opts) => {
     const body = opts && opts.body ? JSON.parse(opts.body) : {}
     if (String(url).includes('/config')) {
-      return json({ ok: true, defaultFolder: 'C:\\\\Users\\\\SOC\\\\Documents\\\\visio-demo',
-        workspace: 'C:\\\\Users\\\\SOC\\\\Documents\\\\visio-demo',
+      return json({ ok: true, defaultFolder: 'C:\\\\Users\\\\demo\\\\Documents\\\\visio-demo',
+        workspace: 'C:\\\\Users\\\\demo\\\\Documents\\\\visio-demo',
         folderOk: true, python: 'python', pythonOk: true, engine: 'visio_bridge/1.24.2' })
     }
     if (String(url).includes('/agent')) return json({ ok: true, enabled: true })
     if (String(url).includes('/op')) {
-      const dir = body.dir || 'C:\\\\Users\\\\SOC\\\\Documents\\\\visio-demo'
+      const dir = body.dir || 'C:\\\\Users\\\\demo\\\\Documents\\\\visio-demo'
       if (body.action === 'list') {
         return json({ ok: true, dir, files: [
           { name: 'agent-flow.vsdx', path: dir + '\\\\agent-flow.vsdx', size: 2048 },

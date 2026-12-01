@@ -59,14 +59,14 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 
 ## Agent 工具的分组
 
-42 个动作挂在 **4 个工具**上（和串口插件的三工具思路一致），分组表在 `lib/agent-tool.js#TOOL_GROUPS`：
+42 个动作按域拆成 **4 个工具**，分组表在 `lib/agent-tool.js#TOOL_GROUPS`，每个动作做什么见 [TOOLS.md](TOOLS.md)：
 
-| 工具 | 面向 | 动作 |
+| 工具 | 面向 | 动作数 |
 |---|---|---|
-| `visio_view` | 看/查/审 | open, text, get_shape, list, kinds, capabilities, guide, shape_list, stencils, stencil_info, validate, audit_full, probe |
-| `visio_draw` | 画/改 | create, set_text, set_cell, set_formula, set_prop, add_shape, add_freeform, move, align, swimlane, duplicate, delete, normalize, shape_save, stencil_add, undo, redo |
-| `visio_connect` | 连线 | connect, connect_styled, add_anchor, route_style, set_route, bend, clear_route, move_endpoint, set_end_direction |
-| `visio_export` | 导出 | export, snapshot, stencil_sheet |
+| `visio_view` | 看 / 查 / 审 | 13 |
+| `visio_draw` | 画 / 改 | 17 |
+| `visio_connect` | 连线 | 9 |
+| `visio_export` | 导出 | 3 |
 
 每个工具的 `action` 枚举由组内动作生成，参数表只带这组真正读到的参数（`lib/schema.js#toolParameters` 从 handler 源码里解析）。`npm run check` 校验"每个动作恰好属于一个工具"，Host 契约测试校验"每个工具只放行自己的动作"。
 
@@ -122,6 +122,20 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 
 强调色、主按钮文字（`--dsw-alias-label-on-color`）、焦点圈（统一 2px accent）都在同一处定义；新增控件先查 token，不够用再加，别写 `#fff`/`12px` 这类散值。
 
+## 开发与测试
+
+```bash
+npm run check                        # 1 秒：JS 语法、py_compile、handler↔引擎对账、CLIENT_BUILD==版本、files[] 覆盖
+npm test                             # 全量：引擎用例 + 工具端到端 + Host 契约 + 面板渲染 + 客户端契约
+npm run e2e                          # 真 Host + 真引擎跑一遍（--selftest 自检）
+
+python tests/test_engine.py          # 只跑引擎
+node tests/test_host_contract.mjs    # 只跑 Host 契约
+node tests/make_uicheck.mjs          # 生成右栏布局页，可在真浏览器里量尺寸
+```
+
+发布包包含 `tests/`，装到 `node_modules` 之后也能直接跑。
+
 ## 测试地图
 
 | 测试 | 管什么 |
@@ -139,3 +153,8 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 - **`client.js` 不能拆文件**：宿主用 `window.__ModuleLoader__` 直接加载它，没有打包器，相对 `import` 不生效。可读性靠分区注释 + 把重复逻辑收敛成帮助函数（例如 `store`、`apiPath`、`fmtInches`）。
 - **渲染测试是替身 React**：`useState` 会调用惰性初始化函数，状态按 hook 顺序 seed；在组件里新增 `useState` 会影响这个顺序。
 - **路径守卫只防面板/agent 的写**，不防用户自己在文件管理器里改文件；预览靠 mtime 检测外部改动。
+
+## CI
+
+- `ci.yml`：push/PR 在 Linux + Windows 双矩阵跑 `npm run check`、引擎用例、客户端契约、Host 契约，通过后产出整包 zip 附件。
+- `release.yml`：打 `v*` tag 自动发 Release；**tag 与 `package.json` 版本不一致直接失败**。

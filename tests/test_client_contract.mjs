@@ -115,7 +115,7 @@ check('package.json declares the compatibility floors', () => {
   assert(peer && /0\.2\.2-rc\.1/.test(peer) && /0\.1\.7-rc\.2/.test(peer),
     'peerDependencies must explicitly cover the guaranteed 0.2.2-rc.1 and the early 0.1.7-rc.2 prerelease')
   assert(peer && peer.includes('||'),
-    'peer range must use explicit prerelease branches, per the awesome-list contributing guide')
+    'peer range must use explicit prerelease branches')
 })
 
 let bad = 0

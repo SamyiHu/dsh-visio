@@ -2,7 +2,15 @@
 
 ## Unreleased
 
-_Nothing yet._
+### Documentation
+
+- **README 变短，细节进 docs/**：README / README.en 只留介绍、截图、安装、五分钟上手和一张文档索引表。
+  动作清单移到 `docs/TOOLS.md`，配置与兼容性移到 `docs/CONFIGURATION.md`，开发与测试并入
+  `docs/ARCHITECTURE.md`。README 里的截图和文档链接改成绝对地址，npm 页面上也能正常打开
+  （`docs/` 本来就不进发布包）。
+- **个人操作笔记移出仓库**：发布流程、发布模板与交接待办属于本机笔记，不再随源码外发。
+- **删掉与本项目无关的引用**：README、架构文档、代码注释和 CHANGELOG 不再拿别的插件做类比；
+  测试夹具里的本机绝对路径改成占位路径（`tests/make_fixture.py` 生成时固定写占位根目录）。
 
 ## 1.24.10 — 2026-12-01
 
@@ -146,7 +154,7 @@ _Nothing yet._
   table, and the known-issues list is six short lines instead of a page.
 - **Tools are their own component in the plugin page**: the bundle now inserts two rows —
   `local-visio` (panel) and `local-visio-tools` (`dsh-visio/tools`, the four grouped tools) —
-  so Settings → Plugins lists them separately, like the UART plugin. The two rows share one
+  so Settings → Plugins lists them separately. The two rows share one
   module instance: the panel switch publishes on a small bus and the tools row registers or
   unregisters immediately; `agentLinked()` tells the panel whether the tools are really up.
 - **Panel shows the agent link state**: the header switch is now three-state — `Agent 已连接`
@@ -161,7 +169,7 @@ _Nothing yet._
   notice printed `undefined`; switching to a tab whose file had been deleted left a dead tab.
 - **Agent tools split by domain**: one `visio` tool with 41 actions became four — `visio_view`,
   `visio_draw`, `visio_connect`, `visio_export` — so the plugin page / tool list shows what the
-  plugin can do at a glance (the same shape as the UART plugin's uart_serial / uart_view). Each
+  plugin can do at a glance. Each
   tool advertises only its own actions, and its parameter schema only carries the parameters its
   handlers read (derived from the handler source, so it cannot drift).
 - **Design language**: the panel now has one set of tokens (radius 6/8/12, type 10.5/11.5/12.5/14,
@@ -242,7 +250,7 @@ _Nothing yet._
 - **Agent tool switch**: the panel header now has an `Agent` toggle that registers or
   unregisters the `visio` drawing tool at runtime (persisted in `~/.dsh/visio-agent.json`);
   `agentTool: false` in the plugin config disables it by default. Panel editing is unaffected.
-- **Floating launcher reworked to the UART plugin's three-state orb**: a 44px
+- **Floating launcher reworked to a three-state orb**: a 44px
   round ball that expands into a labelled capsule on hover and opens the floating
   canvas on click. Its position is stored as a viewport fraction, so resizing the
   DSH window keeps it in the same relative place instead of pressing it into the
@@ -361,10 +369,9 @@ Connector interaction polish, keyboard shortcuts and a full-workspace grid.
 - `ENGINE_VERSION` and the `/config` engine string now read `package.json` instead of
   a hard-coded `1.0.0`, so the build shown in the panel and reported by the engine
   agree. `tests/test_client_contract.mjs` asserts `CLIENT_BUILD === package.version`.
-- **Compatibility declared the way the awesome-list expects.** Its `contributing.md`
-  requires official `@deepseek-ai/*` packages as `peerDependencies` and warns that a
-  peer range without explicit prerelease branches silently excludes every prerelease
-  harness build. `package.json` now has `engines.node >=18`, `dsh.engines.dsh
+- **Compatibility declared explicitly.** A peer range without explicit prerelease
+  branches silently excludes every prerelease harness build, so `package.json` pins
+  official `@deepseek-ai/*` packages as `peerDependencies`. It now has `engines.node >=18`, `dsh.engines.dsh
   >=0.1.7-rc.2`, and `peerDependencies["@deepseek-ai/dsh"]` with explicit `||`
   branches (`^0.1.7-rc.2 || ^0.2.0-rc.1 || ^0.2.1-rc.1 || ^0.2.2-rc.1`). Verified with
   node-semver: `0.2.2-rc.1` (the guaranteed host) and the early `0.1.7-rc.2` both match,
@@ -373,7 +380,7 @@ Connector interaction polish, keyboard shortcuts and a full-workspace grid.
   `tests/test_client_contract.mjs` asserts the fields stay present.
 - **Dependency documentation corrected** after upstream review: the core engine is
   stdlib-only, but PNG export, `snapshot` and stencil previews need Pillow. Both READMEs
-  (and the awesome-list entry) now state Python 3.9+ on `PATH` and Pillow for those paths.
+  now state Python 3.9+ on `PATH` and Pillow for those paths.
 - `.gitattributes` pins LF so editor CRLF churn no longer shows whole-file diffs.
 - Client render test updated for the workspace grid; browser harness grew to 37 assertions
   (preview direction, line-body drag, right-button pan, grid coverage).
@@ -764,10 +771,9 @@ Connector interaction polish, keyboard shortcuts and a full-workspace grid.
 - `ENGINE_VERSION` and the `/config` engine string now read `package.json` instead of
   a hard-coded `1.0.0`, so the build shown in the panel and reported by the engine
   agree. `tests/test_client_contract.mjs` asserts `CLIENT_BUILD === package.version`.
-- **Compatibility declared the way the awesome-list expects.** Its `contributing.md`
-  requires official `@deepseek-ai/*` packages as `peerDependencies` and warns that a
-  peer range without explicit prerelease branches silently excludes every prerelease
-  harness build. `package.json` now has `engines.node >=18`, `dsh.engines.dsh
+- **Compatibility declared explicitly.** A peer range without explicit prerelease
+  branches silently excludes every prerelease harness build, so `package.json` pins
+  official `@deepseek-ai/*` packages as `peerDependencies`. It now has `engines.node >=18`, `dsh.engines.dsh
   >=0.1.7-rc.2`, and `peerDependencies["@deepseek-ai/dsh"]` with explicit `||`
   branches (`^0.1.7-rc.2 || ^0.2.0-rc.1 || ^0.2.1-rc.1 || ^0.2.2-rc.1`). Verified with
   node-semver: `0.2.2-rc.1` (the guaranteed host) and the early `0.1.7-rc.2` both match,
@@ -776,7 +782,7 @@ Connector interaction polish, keyboard shortcuts and a full-workspace grid.
   `tests/test_client_contract.mjs` asserts the fields stay present.
 - **Dependency documentation corrected** after upstream review: the core engine is
   stdlib-only, but PNG export, `snapshot` and stencil previews need Pillow. Both READMEs
-  (and the awesome-list entry) now state Python 3.9+ on `PATH` and Pillow for those paths.
+  now state Python 3.9+ on `PATH` and Pillow for those paths.
 - `.gitattributes` pins LF so editor CRLF churn no longer shows whole-file diffs.
 - Client render test updated for the workspace grid; browser harness grew to 37 assertions
   (preview direction, line-body drag, right-button pan, grid coverage).

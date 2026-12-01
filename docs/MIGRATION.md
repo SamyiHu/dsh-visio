@@ -1,7 +1,7 @@
 # 迁移到另一台机器 / 另一个 profile
 
 > 目标：把 dsh-visio 从这台机器搬到新机器（或换一个 DSH profile），**图纸、配置、撤销历史**分别怎么处理。
-> 2026-12 整理，对照 `C:\Users\SOC\.dsh\profiles\desktop` 的实际接线写的。
+> 2026-12 整理，对照 desktop profile 的实际接线写的。
 
 ## 1. 前置环境
 
@@ -32,7 +32,7 @@ dsh plugin add dsh-visio        # 从 npm 拉最新版
 ```jsonc
 {
   "dependencies": {
-    "dsh-visio": "link:C:/Users/<you>/Documents/visio-plugin"
+    "dsh-visio": "link:C:/path/to/dsh-visio"
   },
   "dsh": { "profile": { "bundles": [ /* ... */, "dsh-visio" ] } }
 }

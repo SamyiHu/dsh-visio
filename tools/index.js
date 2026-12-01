@@ -3,7 +3,7 @@
  *
  * A separate bundle row from the panel (see cordis.patch.yml): the plugin page
  * then lists "Visio 图纸" (panel) and "dsh-visio/tools" (the four grouped tools)
- * as two components, the way the UART plugin does.
+ * as two components, so the plugin page shows them separately.
  *
  * The row owns nothing but registration: the tools themselves live in
  * ../lib/agent-tool.js and talk to the same Python bridge as the panel.
