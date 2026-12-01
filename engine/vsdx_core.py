@@ -351,6 +351,8 @@ class Vsdx:
                 # Rotation in degrees, counter-clockwise like Visio.  It used to be
                 # dropped on the floor: the panel could not show or set it.
                 "angle": round(self._angle(sh), 4),
+                "flipx": str(_cell(sh, "FlipX") or "0"),
+                "flipy": str(_cell(sh, "FlipY") or "0"),
                 # The points a connector end may land on, in sheet coordinates.
                 # The panel used to guess four bbox midpoints, which disagree with
                 # the real Connection rows whenever a shape has them, so the drop
@@ -2490,11 +2492,12 @@ class Vsdx:
         by_id = {sh["id"]: sh for sh in shapes}
 
         def group_matrix(shape):
-            """Rotation of a shape's group ancestors, as one SVG matrix (or None).
+            """Compose a shape's group ancestors into one SVG matrix (or None).
 
-            Sub-shapes carry coordinates in their group's local space; a rotated
-            group used to be dropped from the preview because only depth==0 shapes
-            were painted.  Nested rotations compose about each ancestor's centre.
+            A group can rotate, scale (its own Width/Height versus the box its
+            children actually occupy) and flip its children.  Nested groups
+            compose about each ancestor's centre, so a rotated, resized group
+            still lines up with what Visio draws.
             """
             chain, node, seen = [], shape, set()
             while node.get("parent") and node["parent"] not in seen:
@@ -2502,22 +2505,56 @@ class Vsdx:
                 parent = by_id.get(node["parent"])
                 if parent is None:
                     break
-                if parent.get("angle"):
-                    chain.append(parent)
+                chain.append(parent)
                 node = parent
             if not chain:
                 return None
             m = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
             for parent in reversed(chain):
+                bbox = parent["bbox"]
                 ang = math.radians(-(parent.get("angle") or 0.0))
-                cx = parent["bbox"]["x"] + parent["bbox"]["w"] / 2.0
-                cy = H - (parent["bbox"]["y"] + parent["bbox"]["h"] / 2.0)
                 ca, sa = math.cos(ang), math.sin(ang)
-                rot = (ca, sa, -sa, ca, cx - ca * cx + sa * cy, cy - sa * cx - ca * cy)
+                cx = bbox["x"] + bbox["w"] / 2.0
+                cy = H - (bbox["y"] + bbox["h"] / 2.0)
+                # Scale: a group wider than the box its children occupy stretches
+                # them (Visio rewrites child cells on resize; a file edited by hand
+                # or by a generator can leave the two out of step).
+                sx = sy = 1.0
+                natural = children_box(parent["id"], page)
+                if natural and natural[0] > 0.01 and natural[1] > 0.01:
+                    # Shrink only: a group box LARGER than its children is usually
+                    # padding the author put there on purpose, scaling up would
+                    # stretch every child for no reason.
+                    ratio_x = bbox["w"] / natural[0] if bbox["w"] > 0.01 else 1.0
+                    ratio_y = bbox["h"] / natural[1] if bbox["h"] > 0.01 else 1.0
+                    sx = ratio_x if ratio_x < 0.999 else 1.0
+                    sy = ratio_y if ratio_y < 0.999 else 1.0
+                parent_cells = self.shape(parent["id"], page)["cells"]
+                if str(parent_cells.get("FlipX") or "0") not in ("0", ""):
+                    sx = -sx
+                if str(parent_cells.get("FlipY") or "0") not in ("0", ""):
+                    sy = -sy
+                # T(c) R S T(-c)
+                rot = (ca * sx, sa * sx, -sa * sy, ca * sy,
+                       cx - (ca * sx) * cx + (sa * sy) * cy,
+                       cy - (sa * sx) * cx - (ca * sy) * cy)
                 m = (rot[0] * m[0] + rot[2] * m[1], rot[1] * m[0] + rot[3] * m[1],
                      rot[0] * m[2] + rot[2] * m[3], rot[1] * m[2] + rot[3] * m[3],
                      rot[0] * m[4] + rot[2] * m[5] + rot[4], rot[1] * m[4] + rot[3] * m[5] + rot[5])
             return m
+
+        def children_box(group_id, page_no):
+            """Union bbox of a group's direct children, in page inches."""
+            xs, ys = [], []
+            for child in shapes:
+                if child.get("parent") != str(group_id):
+                    continue
+                bbox = child["bbox"]
+                xs.extend([bbox["x"], bbox["x"] + bbox["w"]])
+                ys.extend([bbox["y"], bbox["y"] + bbox["h"]])
+            if not xs:
+                return None
+            return (max(xs) - min(xs), max(ys) - min(ys))
 
         page_routes, route_issues = self.page_routes(page)
         self.route_issues = route_issues

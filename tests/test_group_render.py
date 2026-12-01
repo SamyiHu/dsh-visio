@@ -60,7 +60,7 @@ def _square(shape_id, cx, cy, size, fill):
     return shape
 
 
-def add_group(doc, angle):
+def add_group(doc, angle, width=None, height=None, flipx=None, flipy=None):
     part, root = doc._page_root(1)
     shapes = root.find(_v("Shapes"))
     group = ET.SubElement(shapes, _v("Shape"))
@@ -69,11 +69,15 @@ def add_group(doc, angle):
     group.set("NameU", "Group.900")
     _cell(group, "PinX", 4.0)
     _cell(group, "PinY", 3.0)
-    _cell(group, "Width", 2.0)
-    _cell(group, "Height", 2.0)
+    _cell(group, "Width", width if width is not None else 2.0)
+    _cell(group, "Height", height if height is not None else 2.0)
     _cell(group, "LocPinX", 1.0)
     _cell(group, "LocPinY", 1.0)
     _cell(group, "Angle", angle)
+    if flipx is not None:
+        _cell(group, "FlipX", flipx)
+    if flipy is not None:
+        _cell(group, "FlipY", flipy)
     inner = ET.SubElement(group, _v("Shapes"))
     inner.append(_square(901, 3.3, 3.0, 0.8, "#FFE7C7"))
     inner.append(_square(902, 4.7, 3.0, 0.8, "#DDEBFF"))
@@ -85,11 +89,11 @@ class GroupRenderTests(unittest.TestCase):
         shutil.rmtree(OUT, ignore_errors=True)
         os.makedirs(OUT, exist_ok=True)
 
-    def _doc(self, angle):
-        path = os.path.join(OUT, "group-%s.vsdx" % angle)
+    def _doc(self, angle, **options):
+        path = os.path.join(OUT, "group-%s-%s.vsdx" % (angle, "-".join(str(v) for v in options.values())))
         blank_doc.create(path, 8.5, 5.5)
         doc = Vsdx(path)
-        add_group(doc, angle)
+        add_group(doc, angle, **options)
         doc.save()
         return Vsdx(path)
 
@@ -104,6 +108,24 @@ class GroupRenderTests(unittest.TestCase):
         self.assertIn("matrix(", svg, "a rotated group should emit a transform")
         self.assertIn('fill="#FFE7C7"', svg, "child fill missing from the SVG")
         self.assertIn('fill="#DDEBFF"', svg, "second child fill missing from the SVG")
+
+    def test_resizing_the_group_scales_its_children(self):
+        """A group wider than the box its children occupy stretches them."""
+        import re as _re
+        svg = self._doc(0, width=1.2).to_svg(1, interactive=False)
+        matrices = [tuple(float(v) for v in m.groups())
+                    for m in _re.finditer(r"matrix\(([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\.\d]+) ([-\.\d]+)\)", svg)]
+        self.assertTrue(matrices, "a resized group should emit a matrix")
+        # children span 2.2in; a 1.2in group shrinks them by ~0.55
+        self.assertTrue(any(abs(abs(m[0]) - 1.2 / 2.2) < 0.05 for m in matrices),
+                        "group scale is not applied: %r" % (matrices,))
+
+    def test_flipped_group_mirrors_its_children(self):
+        import re as _re
+        svg = self._doc(0, flipx=1).to_svg(1, interactive=False)
+        matrices = [tuple(float(v) for v in m.groups())
+                    for m in _re.finditer(r"matrix\(([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\.\d]+) ([-\.\d]+)\)", svg)]
+        self.assertTrue(any(m[0] < -0.5 for m in matrices), "FlipX did not mirror the group: %r" % (matrices,))
 
     def test_rotation_changes_the_picture(self):
         flat = svg_raster.rasterize(self._doc(0).to_svg(1, interactive=False), scale=96)
