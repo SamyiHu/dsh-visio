@@ -40,7 +40,9 @@ const React = {
   },
   Fragment: 'fragment',
   useState(initial) {
-    const value = stateIndex < seeded.length ? seeded[stateIndex] : initial
+    // React calls a lazy initializer; the stand-in must too, or a component sees
+    // the function itself where the real panel sees its result.
+    const value = stateIndex < seeded.length ? seeded[stateIndex] : (typeof initial === 'function' ? initial() : initial)
     stateIndex += 1
     return [value, () => {}]
   },
@@ -124,6 +126,13 @@ assert.equal(findAll(empty, (n) => n.props?.className === 'dshv-emptyCard').leng
   'empty state should be a card, not bare body copy')
 assert.ok(findAll(empty, (n) => n.props?.className === 'dshv-emptyIcon').length >= 1,
   'empty state icon tile missing')
+// First run: the four-step onboarding card, re-openable from the header "?" button
+assert.equal(findAll(empty, (n) => n.props?.className === 'dshv-guide').length, 1,
+  'first-run onboarding card missing')
+assert.equal(findAll(empty, (n) => n.props?.className === 'dshv-guideStep').length, 4,
+  'onboarding card should carry four steps')
+assert.equal(findAll(empty, (n) => n.type === 'button' && n.props?.title === 'guideOpen').length, 1,
+  'header "?" button for the guide missing')
 
 // ---- 2. loaded drawing + inspector ---------------------------------------
 const state = {

@@ -65,7 +65,7 @@
   "author": "SamyiHu",
   "homepage": "https://github.com/SamyiHu/dsh-visio#readme",
   "scripts": {
-    "test": "python tests/test_engine.py && node tests/test_tool_integration.mjs && node tests/test_host_contract.mjs && node tests/test_client_contract.mjs",
+    "test": "python tests/test_engine.py && node tests/test_tool_integration.mjs && node tests/test_host_contract.mjs && node tests/test_client_render.mjs && node tests/test_client_contract.mjs",
     "check": "node scripts/check.mjs"
   }
 }

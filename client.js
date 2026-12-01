@@ -12,6 +12,29 @@ window.__ModuleLoader__.load({
     // Bumped with every release: the footer shows it, so a stale bundle is obvious.
     const CLIENT_BUILD = '1.24.2'
 
+    // Preferences live in localStorage, which throws in private mode and when the
+    // host disables storage. One guarded wrapper keeps every call site honest and
+    // the panel working when storage is unavailable.
+    const FOLDER_KEY = 'dsh-visio.folder'
+    const GUIDE_KEY = 'dsh-visio.guide'
+    const store = {
+      get(key, fallback = '') {
+        try { return window.localStorage.getItem(key) ?? fallback } catch { return fallback }
+      },
+      set(key, value) {
+        try { window.localStorage.setItem(key, String(value)) } catch { /* best effort */ }
+      },
+      drop(key) {
+        try { window.localStorage.removeItem(key) } catch { /* best effort */ }
+      },
+      json(key, fallback = null) {
+        try {
+          const raw = window.localStorage.getItem(key)
+          return raw === null ? fallback : (JSON.parse(raw) ?? fallback)
+        } catch { return fallback }
+      },
+    }
+
     /* ------------------------------------------------------------- locale */
 
     const zh = {
@@ -32,6 +55,20 @@ window.__ModuleLoader__.load({
       noFiles: '这个文件夹里没有 .vsdx 文件',
       noDocTitle: '还没有打开图纸',
       noDocBody: '从左侧选择一个 .vsdx，或者新建一张空白图纸。预览、修改和保存都在这里完成，不需要安装 Visio。',
+      guideOpen: '查看新手指引',
+      guideTitle: '四步画出第一张图',
+      guideIntro: '跟着走一遍，后面就都是肌肉记忆了。',
+      guideStep1: '选文件夹',
+      guideStep1Body: '点左上角「选择文件夹」，左侧会列出里面的 .vsdx。',
+      guideStep2: '打开或新建',
+      guideStep2Body: '点一个文件打开，或「新建」一张空白图纸；保存写回原文件，并自动留 .bak 备份。',
+      guideStep3: '直接改图',
+      guideStep3Body: '点选形状改文字、位置、填充；拖图形边上的圆点拉出连线；空格拖动平移，滚轮缩放。',
+      guideStep4: '让 Agent 画',
+      guideStep4Body: '直接说“画一张登录流程图”，模型调用同一个 visio 工具；顶部 Agent 开关可随时关掉。',
+      guideDismiss: '不再显示',
+      guideClose: '知道了',
+      guideShortcuts: 'Ctrl+Z 撤销 · Ctrl+Y 重做 · Ctrl+D 复制形状 · Delete 删除 · 空格+拖动 平移',
       emptyFolder: '（未选择文件夹）',
       page: '页',
       shape: '形状',
@@ -196,6 +233,20 @@ window.__ModuleLoader__.load({
       noFiles: 'No .vsdx files in this folder',
       noDocTitle: 'No drawing open',
       noDocBody: 'Pick a .vsdx on the left, or create a blank drawing. Preview, edits and saves all happen here — Visio is not required.',
+      guideOpen: 'Open the quick start guide',
+      guideTitle: 'Four steps to your first drawing',
+      guideIntro: 'Walk through it once; the rest is muscle memory.',
+      guideStep1: 'Pick a folder',
+      guideStep1Body: 'Choose a folder in the top left — its .vsdx files appear in the left pane.',
+      guideStep2: 'Open or create',
+      guideStep2Body: 'Open a file, or create a blank drawing. Saves write back in place and keep a bounded .bak history.',
+      guideStep3: 'Edit on the canvas',
+      guideStep3Body: 'Select a shape to change its text, position and fill; drag the dots on a shape edge to draw a connector; hold Space to pan, scroll to zoom.',
+      guideStep4: 'Let the agent draw',
+      guideStep4Body: 'Ask for "a login flow diagram" — the model calls the same visio tool. The Agent switch in the header turns that off.',
+      guideDismiss: "Don't show again",
+      guideClose: 'Got it',
+      guideShortcuts: 'Ctrl+Z undo · Ctrl+Y redo · Ctrl+D duplicate · Delete delete · Space+drag pan',
       emptyFolder: '(no folder selected)',
       page: 'Page',
       shape: 'Shape',
@@ -842,13 +893,20 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       { kind: 'line', glyph: '\u2571', zh: '直线', en: 'Line' },
     ]
 
+    // The first-run card and the "?" dialog render the same four steps; one list
+    // of translation keys means the two can never drift apart.
+    const GUIDE_STEPS = [
+      { title: 'guideStep1', body: 'guideStep1Body' },
+      { title: 'guideStep2', body: 'guideStep2Body' },
+      { title: 'guideStep3', body: 'guideStep3Body' },
+      { title: 'guideStep4', body: 'guideStep4Body' },
+    ]
+
     function VisioPanel(props) {
       const { t, pickFolder } = props
       const [config, setConfig] = useState(null)
       const [configError, setConfigError] = useState('')
-      const [folder, setFolder] = useState(() => {
-        try { return window.localStorage.getItem('dsh-visio.folder') || '' } catch (err) { return '' }
-      })
+      const [folder, setFolder] = useState(() => store.get(FOLDER_KEY))
       const [folderDraft, setFolderDraft] = useState('')
       const [files, setFiles] = useState([])
       const [filesBusy, setFilesBusy] = useState(false)
@@ -864,6 +922,10 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const [showGrid, setShowGrid] = useState(true)
       const [stencilOpen, setStencilOpen] = useState(false)
       const [createOpen, setCreateOpen] = useState(false)
+      const [guideOpen, setGuideOpen] = useState(false)
+      // The onboarding card shows until the user dismisses it once (per browser).
+      const [guideSeen, setGuideSeen] = useState(() => store.get(GUIDE_KEY) === 'done')
+      const dismissGuide = () => { store.set(GUIDE_KEY, 'done'); setGuideSeen(true) }
       const [treeOpen, setTreeOpen] = useState(true)
       const [inspectorOpen, setInspectorOpen] = useState(true)
       const [pane, setPane] = useState({ w: 0, h: 0 })
@@ -1004,7 +1066,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           const next = result.dir || target
           setFolder(next)
           setFolderDraft(next)
-          try { window.localStorage.setItem('dsh-visio.folder', next) } catch { /* ignore */ }
+          store.set(FOLDER_KEY, next)
         } catch (err) {
           setFiles([])
           setFilesError(err instanceof Error ? err.message : String(err))
@@ -1021,7 +1083,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             if (cancelled) return
             setConfig(result)
             let last = result.defaultFolder
-            try { last = window.localStorage.getItem('dsh-visio.folder') || last } catch { /* ignore */ }
+            last = store.get(FOLDER_KEY, last)
             setFolderDraft(last || '')
             if (last) await loadFolder(last)
           } catch (err) {
@@ -1055,13 +1117,13 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       }, [agentOn])
 
       const openFile = useCallback(async (path, page) => {
-        try { window.localStorage.setItem(LAST_DOC, path) } catch (err) { /* ignore */ }
+        store.set(LAST_DOC, path)
         setSelected(null)
         const state = await runOp({ action: 'open', path, page: page ?? 1 })
         if (state) {
           setDoc(state)
           setError('')
-          try { window.localStorage.setItem('dsh-visio.folder', state.folder) } catch { /* ignore */ }
+          store.set(FOLDER_KEY, state.folder)
           if (state.folder !== folder) setFolder(state.folder)
         }
         return state
@@ -1080,12 +1142,12 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       useEffect(() => {
         if (doc) return
         let last = ''
-        try { last = window.localStorage.getItem(LAST_DOC) || '' } catch (err) { last = '' }
+        last = store.get(LAST_DOC)
         if (last) {
           Promise.resolve(openFile(last, 1)).catch(() => {
             // The remembered file was moved or deleted: forget it instead of
             // leaving a red error pinned to the status bar.
-            try { window.localStorage.removeItem(LAST_DOC) } catch (err) { /* ignore */ }
+            store.drop(LAST_DOC)
             setError('')
           })
         }
@@ -2534,6 +2596,11 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                 : t('subtitle'))),
           h('div', { className: 'dshv-actions' },
             h('button', { type: 'button',
+              className: `dshv-toggle${guideOpen ? ' on' : ''}`,
+              title: t('guideOpen'),
+              onClick: () => setGuideOpen(true),
+            }, '?'),
+            h('button', { type: 'button',
               className: `dshv-toggle${treeOpen ? ' on' : ''}`,
               title: t('toggleTree'),
               onClick: () => setTreeOpen((value) => !value),
@@ -2692,6 +2759,16 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                     h('div', { className: 'dshv-emptyIcon' }, h(Icon, { size: 28 })),
                     h('h2', null, t('noDocTitle')),
                     h('p', null, pythonBroken ? t('pythonMissing') : t('noDocBody')),
+                    !guideSeen && !pythonBroken
+                      ? h('div', { className: 'dshv-guide' },
+                          h('div', { className: 'dshv-guideIntro' }, t('guideIntro')),
+                          h('ol', { className: 'dshv-guideList' },
+                            GUIDE_STEPS.map((step) => h('li', { key: step.title },
+                              h('span', { className: 'dshv-guideStep' },
+                                h('span', { className: 'dshv-guideStepTitle' }, t(step.title)),
+                                h('span', { className: 'dshv-guideStepBody' }, t(step.body)))))),
+                          h('button', { type: 'button', className: 'dshv-linkBtn', onClick: dismissGuide }, t('guideDismiss')))
+                      : null,
                     h('div', { className: 'dshv-emptyActions' },
                       h(Btn, { variant: 'primary', onClick: () => setCreateOpen(true), disabled: !folder && !config?.defaultFolder }, t('newFile')),
                       h(Btn, { variant: 'ghost', onClick: chooseFolder }, t('chooseFolder'))),
@@ -2836,6 +2913,14 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                 }
               },
               error,
+            })
+          : null,
+
+        guideOpen
+          ? h(GuideDialog, {
+              t,
+              onClose: () => setGuideOpen(false),
+              onDismiss: () => { dismissGuide(); setGuideOpen(false) },
             })
           : null)
     }
@@ -3050,6 +3135,27 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 
     /* --------------------------------------------------------------- dialog */
 
+    /**
+     * The onboarding dialog: the same four steps as the empty-state card, plus the
+     * shortcuts, reachable at any time from the "?" button in the header.
+     */
+    function GuideDialog({ t, onClose, onDismiss }) {
+      return h('div', { className: 'dshv-overlayDialog', onMouseDown: (e) => { if (e.target === e.currentTarget) onClose() } },
+        h('div', { className: 'dshv-dialog dshv-guideDialog' },
+          h('h3', null, t('guideTitle')),
+          h('p', { className: 'dshv-guideIntro' }, t('guideIntro')),
+          h('ol', { className: 'dshv-guideList' },
+            GUIDE_STEPS.map((step, index) => h('li', { key: step.title },
+              h('span', { className: 'dshv-guideNum' }, String(index + 1)),
+              h('span', { className: 'dshv-guideStep' },
+                h('span', { className: 'dshv-guideStepTitle' }, t(step.title)),
+                h('span', { className: 'dshv-guideStepBody' }, t(step.body)))))),
+          h('div', { className: 'dshv-shortcuts' }, t('guideShortcuts')),
+          h('div', { className: 'dshv-dialogActions' },
+            h(Btn, { variant: 'ghost', onClick: onDismiss }, t('guideDismiss')),
+            h(Btn, { variant: 'primary', onClick: onClose }, t('guideClose')))))
+    }
+
     function CreateDialog({ t, initialFolder, pickFolder, onCancel, onCreate, error }) {
       const [name, setName] = useState('drawing')
       const [sizeId, setSizeId] = useState('a4l')
@@ -3171,6 +3277,27 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-emptySide .dshv-emptyIcon{width:42px;height:42px;border-radius:12px;margin-bottom:12px}
 .dshv-emptySide p{max-width:230px;font-size:12px}
 .dshv-emptySide .dshv-hint{margin-top:6px;max-width:230px}
+
+/* ---- onboarding: a four-step card on first run, re-opened from the "?" ---- */
+.dshv-guide{margin-top:16px;padding:14px 16px;box-sizing:border-box;width:100%;max-width:380px;
+  border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);
+  text-align:left}
+.dshv-guideIntro{margin:0 0 10px;max-width:none;font-size:11.5px;line-height:1.5;
+  color:var(--dsw-alias-label-secondary)}
+.dshv-guideList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.dshv-guideList li{display:flex;gap:9px;align-items:flex-start}
+.dshv-guideNum{display:flex;align-items:center;justify-content:center;width:18px;height:18px;flex:0 0 18px;
+  border-radius:50%;font-size:10.5px;font-weight:600;color:var(--dsw-alias-brand-primary);
+  background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)}
+.dshv-guideStep{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dshv-guideStepTitle{font-size:12px;font-weight:600;line-height:1.3;color:var(--dsw-alias-label-primary)}
+.dshv-guideStepBody{font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-secondary)}
+.dshv-linkBtn{margin-top:10px;padding:0;border:0;background:none;font:inherit;font-size:11px;
+  cursor:pointer;color:var(--dsw-alias-brand-primary);text-decoration:underline;text-underline-offset:2px}
+.dshv-guideDialog{width:470px}
+.dshv-guideDialog h3{margin:0 0 6px}
+.dshv-shortcuts{margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);
+  font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
 
 /* ---- inspector: sticky shape header, two-column numbers, segmented pickers ---- */
 .dshv-right{scrollbar-gutter:stable}
@@ -3300,11 +3427,11 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       // never gets squeezed into the bottom-right corner on top of other balls.
       const loadBubblePos = () => {
         try {
-          const saved = JSON.parse(window.localStorage.getItem(BUBBLE_POS) || 'null')
+          const saved = store.json(BUBBLE_POS)
           if (saved && Number.isFinite(saved.fx) && Number.isFinite(saved.fy)) {
             return { fx: Math.min(1, Math.max(0, saved.fx)), fy: Math.min(1, Math.max(0, saved.fy)) }
           }
-          const legacy = JSON.parse(window.localStorage.getItem(FAB_POS_LEGACY) || 'null')
+          const legacy = store.json(FAB_POS_LEGACY)
           if (legacy && Number.isFinite(legacy.x) && Number.isFinite(legacy.y)) {
             return {
               fx: Math.min(1, Math.max(0, legacy.x / Math.max(1, window.innerWidth))),
@@ -3374,7 +3501,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           window.removeEventListener('pointermove', move)
           window.removeEventListener('pointerup', up)
           if (!start.moved) { setOpen((value) => !value); return }
-          try { window.localStorage.setItem(BUBBLE_POS, JSON.stringify(toFraction(start.current))) } catch (err) { /* ignore */ }
+          store.set(BUBBLE_POS, JSON.stringify(toFraction(start.current)))
         }
         window.addEventListener('pointermove', move)
         window.addEventListener('pointerup', up)
@@ -3382,7 +3509,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 
       const [geom, setGeom] = useState(() => {
         let saved = null
-        try { saved = JSON.parse(window.localStorage.getItem(FLOAT_GEOM) || 'null') } catch (err) { saved = null }
+        saved = store.json(FLOAT_GEOM)
         if (saved && Number(saved.w) >= 360 && Number(saved.h) >= 280) return saved
         const vw = window.innerWidth || 1280
         const vh = window.innerHeight || 800
@@ -3394,7 +3521,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const remember = (next) => {
         geomRef.current = next
         setGeom(next)
-        try { window.localStorage.setItem(FLOAT_GEOM, JSON.stringify(next)) } catch (err) { /* ignore */ }
+        store.set(FLOAT_GEOM, JSON.stringify(next))
       }
       const track = (event, build) => {
         if (event.button !== 0) return
