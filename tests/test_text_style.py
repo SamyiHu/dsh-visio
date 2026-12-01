@@ -2,6 +2,8 @@
 """Style inheritance, paragraph bullets and legacy fill patterns."""
 from __future__ import annotations
 
+import io
+import json
 import os
 import shutil
 import sys
@@ -16,6 +18,20 @@ sys.path.insert(0, ENGINE)
 import blank_doc  # noqa: E402
 import svg_raster  # noqa: E402
 from vsdx_core import Vsdx  # noqa: E402
+import visio_bridge  # noqa: E402
+
+def call(payload):
+    """One in-process bridge round trip."""
+    saved_in, saved_out = sys.stdin, sys.stdout
+    sys.stdin = io.StringIO(json.dumps(payload))
+    sys.stdout = io.StringIO()
+    try:
+        visio_bridge.main()
+        body = sys.stdout.getvalue().strip()
+    finally:
+        sys.stdin, sys.stdout = saved_in, saved_out
+    return json.loads(body)
+
 
 SHEETS_INLINE = (
     '<StyleSheet ID="2" NameU="Base">'
@@ -97,6 +113,28 @@ class BulletTests(unittest.TestCase):
         svg = Vsdx(path).to_svg(1, interactive=False)
         self.assertIn("first", svg)
         self.assertIn("\u2022", svg)
+
+
+class ParagraphActionTests(unittest.TestCase):
+    """The panel's bullet checkbox goes through the engine action."""
+
+    def test_bullet_toggles_through_the_bridge(self):
+        shutil.rmtree(OUT, ignore_errors=True)
+        os.makedirs(OUT, exist_ok=True)
+        path = os.path.join(OUT, "para.vsdx")
+        blank_doc.create(path, 8.5, 5.5)
+        doc = Vsdx(path)
+        sid = doc.add_shape(1, 1, 3, 3, 1.5, "one\ntwo", kind="rect")
+        doc.save(backup=False)
+
+        on = call({"action": "paragraph", "path": path, "shape_id": sid, "bullet": True})
+        self.assertTrue(on.get("ok"), on)
+        self.assertTrue(on["detail"]["paragraph"]["bullet"])
+        self.assertIn("\u2022", Vsdx(path).to_svg(1, interactive=False))
+
+        off = call({"action": "paragraph", "path": path, "shape_id": sid, "bullet": False})
+        self.assertFalse(off["detail"]["paragraph"]["bullet"])
+        self.assertNotIn("\u2022", Vsdx(path).to_svg(1, interactive=False))
 
 
 class PatternTests(unittest.TestCase):

@@ -113,6 +113,18 @@ def props_of(detail) -> dict:
     return out
 
 
+def paragraph_of(det) -> dict:
+    """Row 0 of the Paragraph section: the panel's bullet checkbox reads this."""
+    for sec in (det.get("sections") or {}).get("Paragraph") or []:
+        for row in sec.get("rows") or []:
+            if str(row.get("row")) != "0":
+                continue
+            cells = row.get("cells") or {}
+            return {"bullet": str(cells.get("Bullet") or "0") not in ("0", ""),
+                    "char": str(cells.get("BulletStr") or "")}
+    return {"bullet": False, "char": ""}
+
+
 def detail_of(doc, shape_id, page: int):
     sid = str(shape_id)
     det = doc.shape(sid, page)
@@ -137,6 +149,7 @@ def detail_of(doc, shape_id, page: int):
             "end_arrow": style.get("end_arrow"),
         },
         "sections": sorted({str(k) for k in (det.get("sections") or {}).keys()}),
+        "paragraph": paragraph_of(det),
     }
 
 
@@ -510,6 +523,19 @@ def action_set_cells(req):
     save_doc(doc, req.get("backup", True))
     changed = len(clean) + len(formulas)
     return build_state(path, page, sid, notice="已更新 %d 个单元格" % changed, saved=True)
+
+
+def action_paragraph(req):
+    """Bullet on/off for a shape's first paragraph (the panel's checkbox)."""
+    path = drawing_path(req.get("path"))
+    doc = load_doc(path)
+    page = page_of(req.get("page"), doc.pages)
+    sid = text(req.get("shape_id"), "shape_id", 40)
+    on = bool(req.get("bullet"))
+    char = text(req.get("char") or "•", "char", 4)
+    doc.set_bullet(sid, on, char, page)
+    save_doc(doc, req.get("backup", True))
+    return build_state(path, page, sid, notice="项目符号已" + ("打开" if on else "关闭"), saved=True)
 
 
 def action_stencil_list(req):
@@ -1720,7 +1746,8 @@ ACTIONS = {
     "align": action_align,
     "set_text": action_set_text,
     "set_cells": action_set_cells,
-    "set_formula": action_set_cells,   # same handler: writes formulas instead of literals
+    "set_formula": action_set_cells,
+    "paragraph": action_paragraph,   # same handler: writes formulas instead of literals
     "set_prop": action_set_prop,
 
     # shapes

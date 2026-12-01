@@ -17,6 +17,13 @@ _Nothing yet._
 - Windows: the final rename of a save is retried a few times (20-120 ms backoff) before failing, so
   an antivirus or Explorer holding the file for a moment no longer surfaces as `WinError 5`.
 
+### Added
+
+- **The inspector edits what the renderer draws**: 填充方式 (纯色 / 渐变 / 图案 / 无) with
+  start/end colours and angle, a hatch picker with its background colour, a 阴影 block
+  (on/off, X/Y offset, colour) and a 文字排版 block (横排/竖排, 项目符号) — all writing through
+  `set_cells`, with bullets going through the new `paragraph` action.
+
 ### Changed
 
 - The canvas toolbar names its three tools (连线 / 移动 / 网格) instead of showing arrow and hand

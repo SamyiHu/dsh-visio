@@ -502,6 +502,45 @@ class Vsdx:
     def set_cell(self, shape_id, cell: str, value, page: int = 1):
         return self.set_cells(shape_id, {cell: value}, page)
 
+    def set_bullet(self, shape_id, on: bool = True, char: str = "\u2022", page: int = 1) -> bool:
+        """Turn the first paragraph's bullet on/off (Paragraph section, row 0)."""
+        part, root = self._page_root(page)
+        target = None
+        for sh, _parent, _depth in self._iter_shapes(root.find(_v("Shapes"))):
+            if str(sh.get("ID")) == str(shape_id):
+                target = sh
+                break
+        if target is None:
+            raise VsdxError("shape %s not found on page %d" % (shape_id, page))
+        section = None
+        for sec in target.findall(_v("Section")):
+            if sec.get("N") == "Paragraph":
+                section = sec
+                break
+        if section is None:
+            section = ET.SubElement(target, _v("Section"), {"N": "Paragraph", "IX": "0"})
+        row = None
+        for candidate in section.findall(_v("Row")):
+            if str(candidate.get("T")) == "0":
+                row = candidate
+                break
+        if row is None:
+            row = ET.SubElement(section, _v("Row"), {"T": "0", "IX": "0"})
+
+        def put(row, name, value):
+            for cell in row.findall(_v("Cell")):
+                if cell.get("N") == name:
+                    cell.set("V", value)
+                    cell.attrib.pop("F", None)
+                    return
+            ET.SubElement(row, _v("Cell"), {"N": name, "V": value})
+
+        put(row, "Bullet", "1" if on else "0")
+        if on:
+            put(row, "BulletStr", char)
+        self._write_page(part, root)
+        return True
+
     def set_cells(self, shape_id, cells, page: int = 1, formulas=None,
                   replace_formula: bool = False):
         """Set ShapeSheet cells, and never drop a formula by accident.

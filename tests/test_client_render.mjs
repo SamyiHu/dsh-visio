@@ -182,8 +182,9 @@ assert.equal(findAll(loadedTree, (n) => n.props?.className === 'dshv-inspHead').
   'inspector should have a sticky shape header')
 assert.ok(findAll(loadedTree, (n) => String(n.props?.className || '').includes('dshv-grid2')).length >= 1,
   'geometry should use the two-column grid')
-assert.equal(findAll(loadedTree, (n) => String(n.props?.className || '').startsWith('dshv-segBtn')).length, 5,
-  'line-pattern segmented control should have five choices')
+assert.ok(findAll(loadedTree, (n) => String(n.props?.className || '').startsWith('dshv-segBtn')).length >= 5,
+  'segmented controls (fill type, line pattern, text direction) should render')
+assert.ok(loadedText.includes('patternNone'), 'line-pattern control should still offer its five choices')
 assert.ok(findAll(loadedTree, (n) => n.props?.className === 'dshv-page').length >= 1, 'preview page missing')
 const injected = findAll(loadedTree, (n) => n.props?.dangerouslySetInnerHTML?.__html?.includes('data-shape-id'))
 assert.equal(injected.length, 1, 'preview svg should be injected once')

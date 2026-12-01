@@ -153,6 +153,29 @@ window.__ModuleLoader__.load({
       width: '宽',
       height: '高',
       style: '外观',
+      fillType: '填充方式',
+      fillSolid: '纯色',
+      fillGradient: '渐变',
+      fillPattern: '图案',
+      fillNone: '无',
+      gradientFrom: '起始色',
+      gradientTo: '结束色',
+      gradientAngle: '角度',
+      patternStyle: '线纹',
+      patternH: '横线',
+      patternV: '竖线',
+      patternD1: '斜线',
+      patternD2: '反斜线',
+      patternGrid: '网格',
+      patternBack: '底色',
+      shadow: '阴影',
+      shadowOn: '显示阴影',
+      shadowX: '右移',
+      shadowY: '下移',
+      shadowColor: '阴影色',
+      textLayout: '文字排版',
+      verticalText: '竖排文字',
+      bullets: '项目符号',
       fill: '填充',
       line: '线条',
       linePattern: '线型',
@@ -347,6 +370,29 @@ window.__ModuleLoader__.load({
       width: 'W',
       height: 'H',
       style: 'Appearance',
+      fillType: 'Fill',
+      fillSolid: 'Solid',
+      fillGradient: 'Gradient',
+      fillPattern: 'Pattern',
+      fillNone: 'None',
+      gradientFrom: 'From',
+      gradientTo: 'To',
+      gradientAngle: 'Angle',
+      patternStyle: 'Hatch',
+      patternH: 'Horizontal',
+      patternV: 'Vertical',
+      patternD1: 'Diagonal',
+      patternD2: 'Back diag.',
+      patternGrid: 'Grid',
+      patternBack: 'Back',
+      shadow: 'Shadow',
+      shadowOn: 'Drop shadow',
+      shadowX: 'Offset X',
+      shadowY: 'Offset Y',
+      shadowColor: 'Colour',
+      textLayout: 'Text layout',
+      verticalText: 'Vertical text',
+      bullets: 'Bullets',
       fill: 'Fill',
       line: 'Line',
       linePattern: 'Line pattern',
@@ -1443,6 +1489,12 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         const current = docRef.current
         if (!current || !selectedRef.current) return
         runOp({ action: 'move', path: current.path, page: current.page, shape_id: selectedRef.current, ...geometry })
+      }, [runOp])
+
+      const commitParagraph = useCallback((bullet) => {
+        const current = docRef.current
+        if (!current || !selectedRef.current) return
+        runOp({ action: 'paragraph', path: current.path, page: current.page, shape_id: selectedRef.current, bullet })
       }, [runOp])
 
       const commitLine = useCallback((start, end) => {
@@ -3126,6 +3178,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                   detail,
                   onCommitText: commitText,
                   onCommitCell: commitCell,
+                  onCommitParagraph: commitParagraph,
                   onCommitMove: commitMove,
                   onCommitLine: commitLine,
                   onSetProp: setProp,
@@ -3231,7 +3284,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 
     /* ------------------------------------------------------------ inspector */
 
-    function ShapeInspector({ t, doc, shape, detail, onCommitText, onCommitCell, onCommitMove, onCommitLine, onSetProp, onDelete, onConnect, onRouteStyle, onEndDirection, onDeselect }) {
+    function ShapeInspector({ t, doc, shape, detail, onCommitText, onCommitCell, onCommitParagraph, onCommitMove, onCommitLine, onSetProp, onDelete, onConnect, onRouteStyle, onEndDirection, onDeselect }) {
       const [text, setText] = useState(detail.text || '')
       const [propName, setPropName] = useState('')
       const [propValue, setPropValue] = useState('')
@@ -3276,6 +3329,24 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 
       const angle = Number((shape && shape.angle) || 0)
       const linePattern = detail.cells && detail.cells.LinePattern != null ? Number(detail.cells.LinePattern) : 1
+      const cellNum = (name, fallback) => {
+        const raw = detail.cells ? detail.cells[name] : undefined
+        const value = Number(raw)
+        return Number.isFinite(value) ? value : fallback
+      }
+      const shadeHex = (hex, factor) => {
+        const match = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''))
+        if (!match) return '#355694'
+        const value = parseInt(match[1], 16)
+        const channel = (part) => Math.max(0, Math.min(255, Math.round(part * factor))).toString(16).padStart(2, '0')
+        return '#' + channel((value >> 16) & 255) + channel((value >> 8) & 255) + channel(value & 255)
+      }
+      const fillPattern = cellNum('FillPattern', 1)
+      const fillGrad = cellNum('FillGradType', 0)
+      const fillMode = fillGrad > 0 ? 'gradient' : (fillPattern === 0 ? 'none' : (fillPattern > 1 ? 'pattern' : 'solid'))
+      const shadowType = cellNum('ShapeShdwType', 0)
+      const textDirection = cellNum('TextDirection', 0)
+      const bulletOn = String((detail.paragraph && detail.paragraph.bullet) || 0) !== '0'
       const meta = [
         '#' + detail.id,
         detail.master || (shape ? shapeKindLabel(shape, t) : ''),
@@ -3361,7 +3432,33 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               onChange: (e) => onCommitCell({ TextBkgnd: e.target.checked ? 1 : 0 }),
             }),
             h('span', null, t('textBg'))),
-          h(ColorField, { label: t('fill'), value: style.fill, onCommit: (v) => onCommitCell({ FillForegnd: v, FillBkgnd: v }) }),
+          h('div', { className: 'dshv-subhead' }, t('fillType')),
+          h('div', { className: 'dshv-seg' },
+            ...[['fillSolid', 'solid'], ['fillGradient', 'gradient'], ['fillPattern', 'pattern'], ['fillNone', 'none']].map(([key, mode]) =>
+              h('button', { key: 'fm-' + mode, type: 'button',
+                className: 'dshv-segBtn' + (fillMode === mode ? ' on' : ''),
+                onClick: () => onCommitCell(mode === 'solid' ? { FillPattern: 1, FillGradType: 0 }
+                  : mode === 'none' ? { FillPattern: 0, FillGradType: 0 }
+                  : mode === 'gradient' ? { FillGradType: 1, FillGradAngle: cellNum('FillGradAngle', 45), FillPattern: 1, FillBkgnd: shadeHex(style.fill, 0.7) }
+                  : { FillPattern: 4, FillGradType: 0 }) }, t(key)))),
+          fillMode === 'gradient'
+            ? h('div', { className: 'dshv-row2' },
+                h(ColorField, { label: t('gradientFrom'), value: style.fill, onCommit: (v) => onCommitCell({ FillForegnd: v }) }),
+                h(ColorField, { label: t('gradientTo'), value: detail.cells && detail.cells.FillBkgnd, onCommit: (v) => onCommitCell({ FillBkgnd: v }) }),
+                h(Field, { label: t('gradientAngle') },
+                  h('input', { className: 'dshv-input', type: 'number', step: 15, defaultValue: cellNum('FillGradAngle', 45),
+                    key: shapeId + '-grad', onBlur: (e) => { const v = Number(e.target.value); if (Number.isFinite(v)) onCommitCell({ FillGradAngle: v }) },
+                    onKeyDown: (e) => { if (e.key === 'Enter') e.currentTarget.blur() } })))
+            : null,
+          fillMode === 'pattern'
+            ? h('div', { className: 'dshv-col' },
+                h('div', { className: 'dshv-seg' },
+                  ...[['patternH', 2], ['patternV', 3], ['patternD1', 4], ['patternD2', 5], ['patternGrid', 6]].map(([label, value]) =>
+                    h('button', { key: 'fp-' + value, type: 'button',
+                      className: 'dshv-segBtn' + (fillPattern === value ? ' on' : ''),
+                      onClick: () => onCommitCell({ FillPattern: value }) }, String(label)))),
+                h(ColorField, { label: t('patternBack'), value: detail.cells && detail.cells.FillBkgnd, onCommit: (v) => onCommitCell({ FillBkgnd: v }) }))
+            : null,
           h(ColorField, { label: t('line'), value: style.line, onCommit: (v) => onCommitCell({ LineColor: v }) }),
           h(Field, { label: t('weight') },
             h('input', {
@@ -3385,6 +3482,45 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               h('button', { key: 'lp-' + value, type: 'button',
                 className: 'dshv-segBtn' + (linePattern === value ? ' on' : ''),
                 onClick: () => onCommitCell({ LinePattern: value }) }, t(key))))),
+
+        h('div', { className: 'dshv-section' },
+          h('div', { className: 'dshv-sectionTitle' }, t('shadow')),
+          h('label', { className: 'dshv-check' },
+            h('input', {
+              type: 'checkbox',
+              checked: shadowType !== 0,
+              onChange: (e) => onCommitCell(e.target.checked
+                ? { ShapeShdwType: 1, ShdwOffsetX: 0.08, ShdwOffsetY: -0.08, ShdwForegnd: '#404040' }
+                : { ShapeShdwType: 0 }),
+            }),
+            h('span', null, t('shadowOn'))),
+          shadowType !== 0
+            ? h('div', { className: 'dshv-row2' },
+                h(Field, { label: t('shadowX') },
+                  h('input', { className: 'dshv-input', type: 'number', step: 0.02, defaultValue: cellNum('ShdwOffsetX', 0.08),
+                    key: shapeId + '-sx',
+                    onBlur: (e) => { const v = Number(e.target.value); if (Number.isFinite(v)) onCommitCell({ ShdwOffsetX: v }) },
+                    onKeyDown: (e) => { if (e.key === 'Enter') e.currentTarget.blur() } })),
+                h(Field, { label: t('shadowY') },
+                  h('input', { className: 'dshv-input', type: 'number', step: 0.02, defaultValue: cellNum('ShdwOffsetY', -0.08),
+                    key: shapeId + '-sy',
+                    onBlur: (e) => { const v = Number(e.target.value); if (Number.isFinite(v)) onCommitCell({ ShdwOffsetY: v }) },
+                    onKeyDown: (e) => { if (e.key === 'Enter') e.currentTarget.blur() } })),
+                h(ColorField, { label: t('shadowColor'), value: detail.cells && detail.cells.ShdwForegnd,
+                  onCommit: (v) => onCommitCell({ ShdwForegnd: v }) }))
+            : null),
+
+        h('div', { className: 'dshv-section' },
+          h('div', { className: 'dshv-sectionTitle' }, t('textLayout')),
+          h('div', { className: 'dshv-seg' },
+            h('button', { type: 'button', className: 'dshv-segBtn' + (textDirection === 0 ? ' on' : ''),
+              onClick: () => onCommitCell({ TextDirection: 0 }) }, '\u6a2a\u6392'),
+            h('button', { type: 'button', className: 'dshv-segBtn' + (textDirection !== 0 ? ' on' : ''),
+              onClick: () => onCommitCell({ TextDirection: 1 }) }, t('verticalText'))),
+          h('label', { className: 'dshv-check' },
+            h('input', { type: 'checkbox', checked: bulletOn,
+              onChange: (e) => onCommitParagraph(e.target.checked) }),
+            h('span', null, t('bullets')))),
 
         h('div', { className: 'dshv-section' },
           h('div', { className: 'dshv-sectionTitle' }, t('shapeData')),
