@@ -89,6 +89,13 @@ for (const file of runtime) {
   if (!covered) fail('package.json files[] does not publish ' + file)
 }
 
+// 4b. the version about to ship has its own changelog section (the release body
+//     is generated from it, so a missing one would publish empty notes)
+const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8')
+if (!new RegExp('^##\\s+' + pkg.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\s|$)', 'm').test(changelog)) {
+  fail('CHANGELOG.md has no "## ' + pkg.version + '" section')
+}
+
 // 5. the tools row keeps its display name (DSH reads <specifier>/locale/<lang>.json)
 for (const lang of ['zh', 'en']) {
   const file = join(ROOT, 'tools', 'locale', lang + '.json')

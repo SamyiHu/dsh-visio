@@ -38,6 +38,13 @@
   (create → draw → connect → export → undo, the agent tool path, and the awkward cases:
   pasted junk text, overwrite, export to a new folder, editing outside the panel).
 
+### Changed
+
+- **A GitHub release now carries its own notes**: the Release workflow publishes the
+  `## x.y.z` section of this file instead of the whole document, so a release body is the
+  change set of that version rather than every version so far. `npm run check` refuses a
+  version that has no section yet.
+
 ### Documentation
 
 - **README 变短，细节进 docs/**：README / README.en 只留介绍、截图、安装、五分钟上手和一张文档索引表。
