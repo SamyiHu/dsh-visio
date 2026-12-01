@@ -793,9 +793,9 @@ def action_export(req):
         out = export_out(req, path, ".svg")
         doc.save_svg(out, page, show_ids=bool(req.get("show_ids")))
     elif fmt == "png":
-        # Render the same SVG the panel shows: the older vsdx_png routine drew a
-        # bounding box for custom Geometry, so freeform silhouettes (decision
-        # gates, arrow heads, composed shapes) exported as plain rectangles.
+        # Render the same SVG the panel shows, so the PNG cannot disagree with the
+        # preview: freeform silhouettes, rotations, dashed connectors and arrow
+        # heads all come from that one string (tests/test_svg_raster.py enforces it).
         import svg_raster
         out = export_out(req, path, ".png")
         svg = doc.to_svg(page, interactive=False, background=True)

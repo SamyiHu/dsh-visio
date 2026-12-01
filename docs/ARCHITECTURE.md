@@ -25,6 +25,7 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 
 | 不变量 | 由谁保证 |
 |---|---|
+| 面板预览与 PNG 是同一张 SVG | `visio_bridge` 只把 `to_svg()` 交给栅格器；`tests/test_svg_raster.py` 检查元素覆盖与像素 |
 | schema 里的 action 枚举 = 实现表 = 引擎能处理的动作 | `lib/actions.js` 的 key 生成枚举；`npm run check` 核对每个 handler 调用的动作都存在于引擎 `ACTIONS` |
 | 任何写操作都经过路径守卫 | `guardRequest`（`OUT_IS_FILE` + `create` 的 dir）；新增写文件的 action 必须在这里放行规则 |
 | 失败必须是工具失败 | handler 抛异常 → `execute` 抛异常；绝不返回"看起来成功"的文本 |
@@ -66,7 +67,8 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 | `lib/format.js` | `formatState`：state → 模型可读文本 |
 | `lib/agent-tool.js` | 工具注册 + `~/.dsh/visio-agent.json` |
 | `client.js` | 面板、浮窗、检查器、i18n、样式（单文件，见下方约束） |
-| `engine/vsdx_core.py` | OPC/XML 读写、几何、SVG 渲染 |
+| `engine/vsdx_core.py` | OPC/XML 读写、几何、SVG 渲染（面板与 PNG 的唯一图源） |
+| `engine/svg_raster.py` | 把上面那张 SVG 画成 PNG（transform/marker/虚线/CJK 字体回退） |
 | `engine/visio_bridge.py` | JSON 行协议、参数校验、action 表 |
 | `scripts/check.mjs` | 零依赖结构检查 |
 
@@ -75,6 +77,7 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 | 测试 | 管什么 |
 |---|---|
 | `tests/test_engine.py` | 引擎：编辑、连线、撤销、导出、快照、颜色注入防护（40 例） |
+| `tests/test_svg_raster.py` | PNG ↔ 面板同源：元素覆盖、旋转、虚线、箭头、尺寸 |
 | `tests/test_tool_integration.mjs` | 用真实引擎跑工具端到端 |
 | `tests/test_host_contract.mjs` | schema ↔ handler ↔ 引擎动作、路径守卫、指纹、真实桥往返 |
 | `tests/test_client_render.mjs` | 无头渲染面板/检查器/弹窗（含新手指引卡与 `?` 按钮） |

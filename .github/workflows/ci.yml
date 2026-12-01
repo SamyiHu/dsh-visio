@@ -35,6 +35,10 @@ jobs:
       - name: Engine tests
         run: python tests/test_engine.py
 
+      - name: Raster parity tests
+        # PNG export must paint the same SVG the panel shows
+        run: python tests/test_svg_raster.py
+
       - name: Tool integration test
         run: node tests/test_tool_integration.mjs
         env:

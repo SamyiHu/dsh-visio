@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **PNG export now paints the panel's SVG**: `engine/svg_raster.py` was a regex matcher that
+  silently dropped `<g transform>` (rotated shapes exported upright), `<line>` (every 1D
+  connector vanished) and resized arrow heads by guessing. It is now a small SVG interpreter
+  (nested transforms, rect/circle/ellipse/line/path, marker arrow heads at spec size,
+  dash patterns, fill-opacity, CJK font fallback), painted at 2x and downsampled. A parity
+  fixture renders within 0.5% of the Chromium rendering at the same size.
+- **`tests/test_svg_raster.py`**: walks a real drawing, fails when `to_svg()` emits an element
+  the rasterizer cannot paint, and checks rotation, dashes, arrow heads and text pixels.
+- **Removed the dead second renderer** (`engine/vsdx_png.py`, 239 lines): nothing imported it
+  since the PNG path moved to the shared SVG.
 - **First-run guide**: the empty canvas carries a four-step onboarding card (pick a folder /
   open or create / edit on canvas / let the agent draw), and a `?` button in the header
   reopens the same steps plus the shortcuts. Dismissed once per browser.

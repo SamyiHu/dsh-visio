@@ -4,7 +4,7 @@
 
 **在 DeepSeek Harness（DSH）Web 界面里直接看和改 Visio 图纸（.vsdx）的插件**：实时预览、形状编辑，外加一个给 Agent 用的 `visio` 工具。
 
-引擎主体（.vsdx 读写、渲染、编辑）只用 Python 标准库，**不需要装 Visio，也不依赖 Office**；PNG 导出、`snapshot` 快照和模具预览图额外需要 [Pillow](https://pillow.readthedocs.io/)（`engine/vsdx_png.py`、`engine/svg_raster.py`）。
+引擎主体（.vsdx 读写、渲染、编辑）只用 Python 标准库，**不需要装 Visio，也不依赖 Office**；PNG 导出、`snapshot` 快照和模具预览图额外需要 [Pillow](https://pillow.readthedocs.io/)（`engine/svg_raster.py`）。
 
 [English](README.en.md) · 简体中文
 
@@ -145,6 +145,7 @@ npm run check                        # 1 秒：JS 语法、py_compile、handler�
 npm test                             # 全量：引擎 40 例 + 工具端到端 + Host 契约 + 面板渲染 + 客户端契约
 
 python tests/test_engine.py          # 引擎：编辑、连线、撤销、导出、快照、颜色注入防护
+python tests/test_svg_raster.py      # PNG 与面板同源：元素覆盖、旋转、虚线、箭头、中文字体
 node tests/test_tool_integration.mjs # 端到端：用真实引擎跑 visio 工具的建图→连线→检查→导出→撤销
 node tests/test_host_contract.mjs    # 工具 schema ↔ 实现表 ↔ 桥动作、路径守卫、指纹覆盖、真实桥往返
 node tests/test_client_contract.mjs  # 中英词条对齐、无硬编码中文、无调试残留、CLIENT_BUILD 与版本一致
@@ -158,7 +159,7 @@ node tests/make_uicheck.mjs          # 生成右栏布局页，可在真浏览�
 
 - SVG 预览对排版是近似（按宽度估算换行），和 Visio 不保证逐像素一致。
 - **母版实例与编组的几何不参与预览**：`_master_layers` 只合并母版的单元格（颜色/字体/文字锚点），没有合并母版的 `Geometry`；编组子形状（`depth > 0`）在渲染时被跳过。用 Visio 官方模具或编组画出来的图，预览里可能只剩文字。`stencil_add` 靠把母版几何摊平进实例内联行来绕开这一点。
-- **PNG 导出走的是自制栅格器**（`engine/svg_raster.py`，正则匹配 rect/ellipse/path/text）：不支持 `transform`（旋转形状导出后是正的）、不认 `<line>`、`<defs>` 里的箭头标记会被丢弃。要逐像素一致请用浏览器截图或 `export format=svg`。
+- **PNG 导出和面板预览是同一张 SVG**：`engine/svg_raster.py` 解析 `to_svg()` 的输出（含 `transform`、`<line>`、`<marker>` 箭头、虚线、`fill-opacity`），2 倍超采样后缩放。`tests/test_svg_raster.py` 会走一遍真实图纸，生成新元素就报错。差异只剩字体：本机缺 `Segoe UI` / `微软雅黑` 时会回退 DejaVu，文字略宽。渐变/滤镜/图案填充未实现（生成器也不产出）。
 - 预览文字按 8 行、每行 120 字符截断；`formatState` 只列前 60 个形状（超出会明确提示）。
 - 主题/母版对几何和颜色的处理是有的，但不是每条样式继承规则都实现。
 - `set_cell` 写入字面值时会**删除该单元格的公式**（`F` 属性），主题继承/几何约束因此断开；需要保留公式的图请在 Visio 里改。

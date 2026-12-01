@@ -5,8 +5,7 @@
 A native **Visio (.vsdx) viewer and editor for the DeepSeek Harness (DSH) Web UI**, with a
 live preview, shape editing and a `visio` agent tool.  The core engine is Python standard
 library, with no Visio install and no Office dependency; PNG export, `snapshot` and stencil
-previews additionally need [Pillow](https://pillow.readthedocs.io/) (`engine/vsdx_png.py`,
-`engine/svg_raster.py`).
+previews additionally need [Pillow](https://pillow.readthedocs.io/) (`engine/svg_raster.py`).
 
 English · [简体中文](README.md)
 
@@ -170,6 +169,7 @@ npm run check                        # 1s: JS syntax, py_compile, handler<->engi
 npm test                             # everything: 40 engine cases + tool end-to-end + host contract + render + client contract
 
 python tests/test_engine.py          # engine: edits, connectors, undo, export, snapshots, style-injection guards
+python tests/test_svg_raster.py      # PNG paints the panel's SVG: element coverage, rotation, dashes, arrows, CJK fonts
 node tests/test_tool_integration.mjs # end-to-end: real engine drives build→connect→audit→export→undo
 node tests/test_host_contract.mjs    # tool schema ↔ handler table ↔ bridge actions, path guard, fingerprint, real round trip
 node tests/test_client_contract.mjs  # zh/en key parity, no hard-coded Chinese, no debug leftovers, CLIENT_BUILD == package version
@@ -187,10 +187,13 @@ The published package ships `tests/`, so the suite can run straight from `node_m
   (`depth > 0`) are skipped while rendering. Drawings made from official Visio stencils or
   groups may show only text. `stencil_add` works around this by flattening master geometry
   into inline rows on the instance.
-- **PNG export uses a hand-rolled rasterizer** (`engine/svg_raster.py`, regex-matching
-  rect/ellipse/path/text): no `transform` support (rotated shapes export upright), no
-  `<line>`, arrow markers in `<defs>` are dropped. For pixel-accurate output use a browser
-  screenshot or `export format=svg`.
+- **PNG export and the panel preview are the same SVG**: `engine/svg_raster.py` interprets
+  the output of `to_svg()` (`transform`, `<line>`, `<marker>` arrow heads, dashes,
+  `fill-opacity`), paints at 2x and downsamples. `tests/test_svg_raster.py` walks a real
+  drawing and fails when the generator emits something the rasterizer cannot paint. The
+  only remaining difference is fonts: without `Segoe UI` / Microsoft YaHei the renderer
+  falls back to DejaVu and text runs slightly wider. Gradients, filters and pattern fills
+  are not implemented (the generator does not emit them either).
 - Preview text truncates at 8 lines × 120 chars; `formatState` lists the first 60 shapes
   (with an explicit note beyond that).
 - Themes/masters are honoured for geometry and colour, not for every style inheritance rule.
