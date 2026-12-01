@@ -21,3 +21,6 @@ examples/*.png
 npm-login.out
 .local/
 /~/
+
+# advisory save locks (engine)
+*.dsh-visio.lock

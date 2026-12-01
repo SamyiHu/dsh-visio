@@ -1047,6 +1047,73 @@ class ConnectorEditTests(unittest.TestCase):
                          "a two-point manual route was ignored in favour of the auto route")
 
 
+class SkewTests(unittest.TestCase):
+    """SkewX/SkewY (written by some generators) must shear the outline."""
+
+    def setUp(self):
+        shutil.rmtree(OUT, ignore_errors=True)
+        os.makedirs(OUT, exist_ok=True)
+        self.path = os.path.join(OUT, "skew.vsdx")
+        blank_doc.create(self.path, 8.0, 6.0)
+
+    def test_skew_shears_the_outline(self):
+        doc = Vsdx(self.path)
+        sid = doc.add_shape(1, 1.0, 2.0, 2.0, 1.0, "x")
+        doc.set_cells(sid, {"SkewX": 30})
+        doc.save(backup=False)
+        pts = Vsdx(self.path).geometry_paths(sid, 1)[0]["pts"]
+        ys = [p[1] for p in pts]
+        top = [p[0] for p in pts if abs(p[1] - max(ys)) < 1e-6]
+        bottom = [p[0] for p in pts if abs(p[1] - min(ys)) < 1e-6]
+        self.assertTrue(top and bottom)
+        self.assertGreater(max(top), max(bottom) + 0.3,
+                           "SkewX did not shear the shape: %r" % (pts,))
+
+    def test_no_skew_leaves_the_box_alone(self):
+        doc = Vsdx(self.path)
+        sid = doc.add_shape(1, 1.0, 2.0, 2.0, 1.0, "x")
+        doc.save(backup=False)
+        pts = Vsdx(self.path).geometry_paths(sid, 1)[0]["pts"]
+        xs = [p[0] for p in pts]
+        self.assertAlmostEqual(min(xs), 1.0, places=3)
+        self.assertAlmostEqual(max(xs), 3.0, places=3)
+
+
+class SaveLockTests(unittest.TestCase):
+    """Two writers must not overwrite each other by accident."""
+
+    def setUp(self):
+        shutil.rmtree(OUT, ignore_errors=True)
+        os.makedirs(OUT, exist_ok=True)
+        self.path = os.path.join(OUT, "locked.vsdx")
+        run_bridge({"action": "create", "dir": OUT, "name": "locked", "width": 8.0, "height": 6.0})
+        run_bridge({"action": "add_shape", "path": self.path, "kind": "rect",
+                    "x": 1.0, "y": 1.0, "w": 2.0, "h": 1.0, "text": "A"})
+        self.lock = self.path + visio_bridge.LOCK_SUFFIX
+
+    def tearDown(self):
+        try:
+            os.remove(self.lock)
+        except OSError:
+            pass
+
+    def test_a_live_lock_blocks_the_save(self):
+        with open(self.lock, "w", encoding="ascii") as fh:
+            fh.write("999 %d" % int(time.time()))
+        result = run_bridge({"action": "set_text", "path": self.path, "shape_id": "1", "text": "B"})
+        self.assertFalse(result["ok"], "a held lock must refuse the write")
+        self.assertIn("正在被另一个", result["error"])
+
+    def test_a_stale_lock_is_stolen(self):
+        with open(self.lock, "w", encoding="ascii") as fh:
+            fh.write("999 1")
+        old = time.time() - visio_bridge.LOCK_TTL_SECONDS - 30
+        os.utime(self.lock, (old, old))
+        result = run_bridge({"action": "set_text", "path": self.path, "shape_id": "1", "text": "B"})
+        self.assertTrue(result["ok"], "a stale lock should not block forever: %r" % (result,))
+        self.assertFalse(os.path.exists(self.lock), "the lock file should be released after the save")
+
+
 class HistoryDurabilityTests(unittest.TestCase):
     """Undo must survive an engine (or Host) restart: the stack lives on disk."""
 

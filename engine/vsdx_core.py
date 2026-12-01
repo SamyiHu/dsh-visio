@@ -2171,11 +2171,22 @@ class Vsdx:
         fx = str(cells.get("FlipX") or "0") not in ("0", "")
         fy = str(cells.get("FlipY") or "0") not in ("0", "")
 
+        # Visio has no Skew cell, but generators that bend a shape (oblique icons,
+        # sheared blocks) write SkewX / SkewY in degrees next to Angle. Honouring
+        # them keeps those drawings from looking squashed into their bounding box.
+        skew_x = math.radians(num("SkewX"))
+        skew_y = math.radians(num("SkewY"))
+        cx, cy = w / 2.0, h / 2.0
+
         def to_page(x, y):
             if fx:
                 x = w - x
             if fy:
                 y = h - y
+            if skew_x or skew_y:
+                dx, dy = x - cx, y - cy
+                x = cx + dx + math.tan(skew_x) * dy
+                y = cy + dy + math.tan(skew_y) * dx
             return (ox + x, oy + y)
 
         paths = []

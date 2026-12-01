@@ -319,14 +319,68 @@ def action_redo(req):
     return _step_history(req, _REDO, _UNDO, "redo", "已重做")
 
 
-def save_doc(doc, backup: bool) -> None:
-    snapshot(doc.path)
-    doc.save(backup=backup, keep_backups=MAX_BACKUPS)
+LOCK_SUFFIX = ".dsh-visio.lock"
+#: A lock older than this is treated as a crash leftover and stolen.
+LOCK_TTL_SECONDS = 120
+
+
+def _lock_path(path: str) -> str:
+    return os.path.abspath(path) + LOCK_SUFFIX
+
+
+def _acquire_lock(path: str):
+    """Advisory lock so two DSH windows (or the panel and an agent) do not
+    overwrite each other. Visio itself does not honour it, but every writer in
+    this process family does; a stale lock is stolen after LOCK_TTL_SECONDS."""
+    lock = _lock_path(path)
+    for _ in range(2):
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            try:
+                age = time.time() - os.path.getmtime(lock)
+            except OSError:
+                continue
+            if age <= LOCK_TTL_SECONDS:
+                raise BadRequest(
+                    "这张图正在被另一个 DSH 会话保存（%.0f 秒前加锁）。请稍后重试；"
+                    "确认没有别的窗口在写就删掉 %s 再试" % (age, lock))
+            try:
+                os.remove(lock)
+            except OSError:
+                pass
+            continue
+        except OSError:
+            return None          # read-only media: the write will report it
+        try:
+            os.write(fd, ("%d %d" % (os.getpid(), int(time.time()))).encode("ascii"))
+        finally:
+            os.close(fd)
+        return lock
+    return None
+
+
+def _release_lock(lock) -> None:
+    if not lock:
+        return
     try:
-        stat = os.stat(doc.path)
-        _DOC_CACHE[os.path.abspath(doc.path)] = [stat.st_mtime_ns, stat.st_size, doc]
+        os.remove(lock)
     except OSError:
-        forget_doc(doc.path)
+        pass
+
+
+def save_doc(doc, backup: bool) -> None:
+    lock = _acquire_lock(doc.path)
+    try:
+        snapshot(doc.path)
+        doc.save(backup=backup, keep_backups=MAX_BACKUPS)
+        try:
+            stat = os.stat(doc.path)
+            _DOC_CACHE[os.path.abspath(doc.path)] = [stat.st_mtime_ns, stat.st_size, doc]
+        except OSError:
+            forget_doc(doc.path)
+    finally:
+        _release_lock(lock)
 
 
 # ---- read-only actions ----------------------------------------------------

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Skew**: `SkewX`/`SkewY` cells (degrees) now shear the outline around the shape centre, so
+  drawings from generators that bend a shape no longer render as their bounding box.
+- **Concurrent saves are serialised**: every write takes an advisory `<file>.dsh-visio.lock`
+  (120 s TTL, stolen when stale), so two DSH windows, or the panel and an agent, can no longer
+  overwrite each other silently; the lock is released in a `finally`.
 - **Canvas toolbar calmed down**: the zoom/fit/link/hand/grid strip is one segmented control with the standard border, radius, hairline shadow and a 1px divider; the active tool is a tinted accent chip instead of a solid blue block (and the hand icon is no longer an emoji).
 - **Text is measured, not guessed**: wrapping used a 0.55em-per-character estimate; it now
   measures each line with the fonts the preview draws with (`engine/text_metrics.py`, Pillow
@@ -570,7 +575,8 @@ Repository hygiene only, no behaviour change.
 - 16 built-in kinds, `.vssx` stencil import, floating canvas, zoom/pan, undo/redo.
 
 ## 1.0.0
-- First working panel: file browser, SVG preview, text/cell editing, create/new.## 1.24.0 (2026-11-13) — AI drawing parity + editor guidance
+- First working panel: file browser, SVG preview, text/cell editing, create/new.
+## 1.24.0 (2026-11-13) — AI drawing parity + editor guidance
 
 - **Escape hatch restored**: `add_shape` accepts an explicit `geometry` vertex list
   (0..1 fractions or absolute inches). Early DeepSeek drawings composed arrow heads,
