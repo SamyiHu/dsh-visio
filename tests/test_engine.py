@@ -1079,6 +1079,26 @@ class SkewTests(unittest.TestCase):
         self.assertAlmostEqual(max(xs), 3.0, places=3)
 
 
+class LabelDragTests(unittest.TestCase):
+    def test_dragging_a_label_replaces_an_inherited_pin(self):
+        """TxtPinX/TxtPinY are often Inh from the master; a drag must win."""
+        shutil.rmtree(OUT, ignore_errors=True)
+        os.makedirs(OUT, exist_ok=True)
+        path = os.path.join(OUT, "label.vsdx")
+        blank_doc.create(path, 8.5, 5.5)
+        doc = Vsdx(path)
+        sid = doc.add_shape(1, 2, 2, 3, 1, "label")
+        doc.set_cells(sid, {"TxtPinX": 1.5, "TxtPinY": 0.5}, formulas={"TxtPinX": "Inh", "TxtPinY": "Inh"})
+        doc.save(backup=False)
+
+        moved = Vsdx(path)
+        moved.move_label(sid, dx=0.25, dy=-0.1)
+        moved.save(backup=False)
+        cells = Vsdx(path).shape(sid)["cells"]
+        self.assertAlmostEqual(float(cells["TxtPinX"]), 1.75, places=3)
+        self.assertAlmostEqual(float(cells["TxtPinY"]), 0.4, places=3)
+
+
 class SaveLockTests(unittest.TestCase):
     """Two writers must not overwrite each other by accident."""
 

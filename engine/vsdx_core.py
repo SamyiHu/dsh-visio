@@ -641,10 +641,12 @@ class Vsdx:
             cur_y = float(c["TxtPinY"]) if c.get("TxtPinY") is not None else float(c.get("LocPinY") or 0)
         except (TypeError, ValueError):
             raise VsdxError("shape %s has no text block" % shape_id)
+        # Dragging the label IS the explicit intent: TxtPin* usually inherit (Inh)
+        # from the master, and the formula guard must not refuse the drag.
         return self.set_cells(shape_id, {
             "TxtPinX": round(cur_x + float(dx), 6),
             "TxtPinY": round(cur_y + float(dy), 6),
-        }, page)
+        }, page, replace_formula=True)
 
     def set_prop(self, shape_id, name: str, value, page: int = 1):
         part, root = self._page_root(page)

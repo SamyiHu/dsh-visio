@@ -4,6 +4,15 @@
 
 _Nothing yet._
 
+## 1.24.6 — 2026-12-01
+
+### Fixed
+
+- **Dragging a connector's label failed with a formula error**: `TxtPinX`/`TxtPinY` inherit
+  (`Inh`) from the master on just about every connector, and the cell guard refused the write with
+  "cell TxtPinX already has a formula". A label drag is explicit user intent, so `move_label` now
+  replaces the pin; regression test included.
+
 ## 1.24.5 — 2026-12-01
 
 ### Fixed
