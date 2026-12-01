@@ -84,14 +84,14 @@ window.__ModuleLoader__.load({
       tabClose: '关闭标签',
       folderMissing: '这个目录不存在了，换一个目录或点「…」重新选择',
       inspectorNeedsDoc: '先打开一张图纸',
-      followOn: '跟随 Agent 目录',
-      followOff: '手动目录',
-      followTip: '默认使用 Agent 当前的工作目录，模型刚生成的图纸会直接出现在列表里；手动选目录后改为手动模式',
+      followOn: '跟随工作目录',
+      followOff: '手动选择',
+      followTip: '默认跟着 Agent 当前所在的工作目录走：模型刚生成或改过的图纸会直接出现在列表里；手动选目录后转为手动模式',
       guideOpen: '查看新手指引',
       guideTitle: '四步画出第一张图',
       guideIntro: '跟着走一遍，后面就都是肌肉记忆了。',
       guideStep1: '选文件夹',
-      guideStep1Body: '面板默认跟随 Agent 的工作目录，左侧直接列出里面的 .vsdx；要换目录点「…」。',
+      guideStep1Body: '面板默认跟随工作目录，左侧直接列出里面的 .vsdx；要换目录点「…」。',
       guideStep2: '打开或新建',
       guideStep2Body: '点一个文件打开，或「新建」一张空白图纸；保存写回原文件，并自动留 .bak 备份。',
       guideStep3: '直接改图',
@@ -277,14 +277,14 @@ window.__ModuleLoader__.load({
       tabClose: 'Close tab',
       folderMissing: 'That folder is gone — pick another one with …',
       inspectorNeedsDoc: 'Open a drawing first',
-      followOn: 'Following agent folder',
-      followOff: 'Manual folder',
-      followTip: 'Uses the agent\'s working directory, so a drawing the model just made is already listed. Picking a folder switches to manual.',
+      followOn: 'Follow workspace',
+      followOff: 'Manual pick',
+      followTip: 'Follows the workspace the agent is working in, so drawings it just made are already listed. Picking a folder switches to manual.',
       guideOpen: 'Open the quick start guide',
       guideTitle: 'Four steps to your first drawing',
       guideIntro: 'Walk through it once; the rest is muscle memory.',
       guideStep1: 'Pick a folder',
-      guideStep1Body: 'The panel follows the agent\'s working directory, so its .vsdx files are already listed; use … to switch folders.',
+      guideStep1Body: 'The panel follows the workspace, so its .vsdx files are already listed; use … to switch folders.',
       guideStep2: 'Open or create',
       guideStep2Body: 'Open a file, or create a blank drawing. Saves write back in place and keep a bounded .bak history.',
       guideStep3: 'Edit on the canvas',
@@ -3661,8 +3661,11 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-fab{--dshv-accent:var(--dsw-alias-link,#4176E6)}
 .dshv-guideActions{display:flex;align-items:center;gap:12px;margin-top:12px}
 .dshv-sectionTitleRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.dshv-sectionTitleRow .dshv-linkBtn{margin:0;font-size:10px;font-weight:500;text-transform:none;
-  letter-spacing:0;color:var(--dshv-accent);white-space:nowrap}
+.dshv-sectionTitleRow .dshv-linkBtn{margin:0;padding:1px 6px;font-size:10px;font-weight:600;
+  text-transform:none;letter-spacing:0;text-decoration:none;white-space:nowrap;
+  color:var(--dshv-accent);background:var(--dshv-accent-soft);
+  border:1px solid var(--dshv-accent-line);border-radius:var(--dshv-radius-sm)}
+.dshv-sectionTitleRow .dshv-linkBtn:hover{background:var(--dshv-accent-soft);border-color:var(--dshv-accent)}
 .dshv-guideActions .dshv-linkBtn{margin-top:0}
 
 /* ---- guided tour: a spotlight over the control each step talks about ---- */

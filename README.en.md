@@ -26,14 +26,9 @@ English · [简体中文](README.md)
 
 ## Showcase
 
-| Sample | What it shows | Languages |
-|---|---|---|
-| [Global order fulfilment](examples/showcase/showcase-1-global-fulfilment.vsdx) | 4 swimlanes / 15 nodes / 3 gates / 3 rework loops | zh · en · ja |
-| [Platform architecture](examples/showcase/showcase-2-platform-architecture.vsdx) | Edge / service / data layers plus external systems | zh · en · ru |
-
-![global fulfilment](examples/showcase/showcase-1-global-fulfilment.png)
-
-![platform architecture](examples/showcase/showcase-2-platform-architecture.png)
+| [Global order fulfilment](examples/showcase/showcase-1-global-fulfilment.vsdx)<br>4 swimlanes / 15 nodes / 3 gates / 3 rework loops | [Platform architecture](examples/showcase/showcase-2-platform-architecture.vsdx)<br>Edge / service / data layers plus external systems |
+|---|---|
+| ![global fulfilment](examples/showcase/showcase-1-global-fulfilment.png) | ![platform architecture](examples/showcase/showcase-2-platform-architecture.png) |
 
 ## Features
 
@@ -59,7 +54,7 @@ English · [简体中文](README.md)
 The first time you open the panel, the empty canvas carries a four-step card; the **?**
 button in the header reopens it at any time ("Don't show again" only hides the card).
 
-1. **Pick a folder** — the panel follows the agent's working directory by default, so those `.vsdx` files are already listed (use … to switch). It may only write inside folders you opened — that is the path guard's edge.
+1. **Pick a folder** — the panel follows the workspace by default, so those `.vsdx` files are already listed (use … to switch). It may only write inside folders you opened — that is the path guard's edge.
 2. **Open or create** — open a file, or create a blank drawing. Saves write back in place and
    leave a `<name>.bak-<timestamp>` beside it.
 3. **Edit on the canvas** — select a shape to change text, position and fill; drag the dots on

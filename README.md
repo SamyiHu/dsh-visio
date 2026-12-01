@@ -24,14 +24,9 @@
 
 ## 展示案例
 
-| 案例 | 内容 | 语言 |
-|---|---|---|
-| [全球订单履约](examples/showcase/showcase-1-global-fulfilment.vsdx) | 4 泳道 / 15 节点 / 3 决策门 / 3 条退回线 | 中 · 英 · 日 |
-| [平台逻辑架构](examples/showcase/showcase-2-platform-architecture.vsdx) | 接入/服务/数据三层容器 + 外部系统 | 中 · 英 · 俄 |
-
-![全球订单履约](examples/showcase/showcase-1-global-fulfilment.png)
-
-![平台逻辑架构](examples/showcase/showcase-2-platform-architecture.png)
+| [全球订单履约](examples/showcase/showcase-1-global-fulfilment.vsdx)<br>4 泳道 / 15 节点 / 3 决策门 / 3 条退回线 | [平台逻辑架构](examples/showcase/showcase-2-platform-architecture.vsdx)<br>接入 / 服务 / 数据三层容器 + 外部系统 |
+|---|---|
+| ![全球订单履约](examples/showcase/showcase-1-global-fulfilment.png) | ![平台逻辑架构](examples/showcase/showcase-2-platform-architecture.png) |
 
 ## 功能
 
@@ -49,7 +44,7 @@
 
 第一次打开面板，空画布上会有一张四步指引卡；点标题栏的 **?** 可以随时重新打开（「不再显示」只关掉这张卡，不影响功能）。
 
-1. **选文件夹** — 面板默认**跟随 Agent 的工作目录**，左侧直接列出里面的 `.vsdx`（换目录点「…」）。面板只允许写入你打开过 / 跟随过的目录，这是路径守卫的边界。
+1. **选文件夹** — 面板默认**跟随工作目录**（Agent 正在用的那个），左侧直接列出里面的 `.vsdx`（换目录点「…」）。面板只允许写入你打开过 / 跟随过的目录，这是路径守卫的边界。
 2. **打开或新建** — 点一个文件打开，或「新建」一张空白图纸；保存直接写回原文件，并在旁边留 `<文件名>.bak-<时间戳>`。
 3. **直接改图** — 点选形状改文字、位置、填充；拖图形边上的圆点拉出连线；空格 + 拖动平移，滚轮缩放，Ctrl+Z / Ctrl+D / Delete 照常。
 4. **让 Agent 画** — 直接说「画一张登录流程图」，模型调用的是同一个 `visio` 工具；标题栏的 **Agent** 开关可以随时收回这个权限（面板编辑不受影响）。
@@ -115,7 +110,7 @@ dsh plugin --profile desktop add github:SamyiHu/dsh-visio
 | 键 | 默认值 | 含义 |
 |---|---|---|
 | `pythonPath` | `python` | 引擎使用的解释器 |
-| `defaultFolder` | 工作目录 | 文件浏览器起始目录；不设时面板跟随 Agent 的工作目录（面板标题栏「✓ 跟随 Agent 目录」可切换为手动） |
+| `defaultFolder` | 工作目录 | 文件浏览器起始目录；不设时面板跟随工作目录（标题栏「✓ 跟随工作目录」可切换为手动） |
 | `agentTool` | `true` | 是否把 `visio` 工具注册给 Agent；面板头部的 Agent 开关可随时运行时切换（记忆在 `~/.dsh/visio-agent.json`），设为 `false` 则默认关闭 |
 
 ## 兼容性
