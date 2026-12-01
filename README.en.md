@@ -14,6 +14,19 @@ English · [简体中文](README.md)
 ![engine](https://img.shields.io/badge/engine-python--stdlib--%2B--Pillow--for--PNG-green)
 
 
+## ⚠️ Beta · back up your files first
+
+> **This project is still in beta — back up the original `.vsdx` before you open it here.**
+>
+> - The plugin **writes to the drawing file** you open. Every save drops a `.bak` next to it
+>   (the last 20 are kept), but that copy **cannot cover every case**: editing the same file in
+>   Visio at the same time, a crash or power loss, a cloud-sync conflict, or another tool writing
+>   to it can still corrupt the file or lose edits.
+> - **Any file damage, data loss or other harm caused by using this plugin is at your own risk**;
+>   the authors provide no warranty, express or implied (see the MIT licence).
+> - Copy important drawings before opening them here, and wait for a stable release for
+>   production work.
+
 ## Screenshots
 
 | Panel: drawing + inspector | Tabs: two drawings side by side |
