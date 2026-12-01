@@ -30,6 +30,15 @@ from PIL import Image, ImageDraw, ImageFont
 
 SVG_NS = "{http://www.w3.org/2000/svg}"
 
+#: Refuse absurd canvases instead of dying inside PIL.  A 400 dpi export of a
+#: letter page is ~15 Mpx; anything past this is a mistake (a 500-inch page, a
+#: wrong dpi) and deserves a readable error, not a MemoryError traceback.
+MAX_PIXELS = 40_000_000
+
+
+class RasterError(Exception):
+    """The SVG cannot be painted as asked (usually: the canvas would be huge)."""
+
 #: Supersampling factor: PIL has no antialiasing, so everything is painted at
 #: 2x and reduced with LANCZOS.  Without it edges look like a 1995 screenshot.
 SS = 2
@@ -249,6 +258,10 @@ class Painter:
         self.scale = float(scale) * SS
         self.width = max(1, int(round(vw * self.scale)))
         self.height = max(1, int(round(vh * self.scale)))
+        if self.width * self.height > MAX_PIXELS:
+            raise RasterError(
+                "page too large to rasterise: %d x %d px at this dpi (limit %d Mpx); "
+                "lower dpi or the page size" % (self.width, self.height, MAX_PIXELS // 1_000_000))
         self.image = Image.new("RGBA", (self.width, self.height), _rgba(background) or (255, 255, 255, 255))
         self.layer = Image.new("RGBA", (self.width, self.height), (0, 0, 0, 0))
         self.draw = ImageDraw.Draw(self.layer)

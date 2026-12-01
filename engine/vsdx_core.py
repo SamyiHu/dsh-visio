@@ -57,6 +57,18 @@ def _f(el, name: str, default: float = 0.0) -> float:
         return default
 
 
+#: Characters XML 1.0 cannot carry at all. A lone surrogate or a C0 control
+#: character written into a page part makes the whole package unparseable, so the
+#: drawing stops opening — every string that reaches the package goes through
+#: xml_safe() first.
+_XML_BAD = re.compile("[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]")
+
+
+def xml_safe(value) -> str:
+    """Drop the characters XML cannot represent instead of corrupting the file."""
+    return _XML_BAD.sub("", "" if value is None else str(value))
+
+
 def _shape_text(el) -> str:
     t = el.find(_v("Text"))
     if t is None:
@@ -73,13 +85,13 @@ def _set_shape_text(el, text: str, runs: int = 0):
         t.remove(child)
     t.text = None
     if runs <= 0:
-        t.text = text
+        t.text = xml_safe(text)
         return
     parts = text.split("\n")
     for i, line in enumerate(parts):
         cp = ET.SubElement(t, _v("cp"))
         cp.set("IX", str(min(i, runs - 1)))
-        cp.tail = ("\n" if i else "") + line
+        cp.tail = xml_safe(("\n" if i else "") + line)
 
 
 _HEX6 = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -106,6 +118,32 @@ def _rgb(value, default=None):
 
 class VsdxError(Exception):
     pass
+
+
+def _prune_backups_for(path: str, keep: int = 20) -> None:
+    """Keep only the newest `keep` <path>.bak-<stamp> files beside `path`."""
+    try:
+        folder = os.path.dirname(path)
+        base = os.path.basename(path) + ".bak-"
+        names = sorted((n for n in os.listdir(folder) if n.startswith(base)), reverse=True)
+        for name in names[max(1, int(keep)):]:
+            os.remove(os.path.join(folder, name))
+    except OSError:
+        pass
+
+
+def backup_file(path: str, keep: int = 20) -> str:
+    """Copy `path` to `<path>.bak-<stamp>` (pruning old copies) and return the copy.
+
+    Shared by save() and by create-overwrite, so replacing a drawing always
+    leaves a way back.
+    """
+    now = datetime.now(timezone.utc)
+    stamp = now.strftime("%Y%m%d-%H%M%S") + "-%03d" % (now.microsecond // 1000)
+    target = "%s.bak-%s" % (path, stamp)
+    shutil.copy2(path, target)
+    _prune_backups_for(path, keep)
+    return target
 
 
 class Vsdx:
@@ -3299,15 +3337,7 @@ class Vsdx:
 
     # -------------------------------------------------------------------- save
     def _prune_backups(self, keep: int = 20):
-        """Keep only the newest `keep` .bak-<stamp> files beside this document."""
-        try:
-            folder = os.path.dirname(self.path)
-            base = os.path.basename(self.path) + ".bak-"
-            names = sorted((n for n in os.listdir(folder) if n.startswith(base)), reverse=True)
-            for name in names[max(1, int(keep)):]:
-                os.remove(os.path.join(folder, name))
-        except OSError:
-            pass
+        _prune_backups_for(self.path, keep)
 
     LENGTH_UNITS = ("MM", "CM", "M", "PT", "IN", "FT")
 
@@ -3375,10 +3405,7 @@ class Vsdx:
     def save(self, out_path: str = None, backup: bool = True, keep_backups: int = 20) -> str:
         out_path = os.path.abspath(out_path or self.path)
         if backup and out_path == self.path:
-            now = datetime.now(timezone.utc)
-            stamp = now.strftime("%Y%m%d-%H%M%S") + "-%03d" % (now.microsecond // 1000)
-            shutil.copy2(self.path, "%s.bak-%s" % (self.path, stamp))
-            self._prune_backups(keep_backups)
+            backup_file(self.path, keep_backups)
         tmp = out_path + ".tmp"
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
             for name in self.order:

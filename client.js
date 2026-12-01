@@ -1229,7 +1229,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         setFilesBusy(true)
         setFilesError('')
         try {
-          const result = await postJson(`${ROUTE}/op`, { action: 'list', dir: target })
+          // grant: the user picked this folder in the panel, so it is a write stop too.
+          const result = await postJson(`${ROUTE}/op`, { action: 'list', dir: target, grant: true })
           const listed = result.files || []
           setFiles(listed)
           const next = result.dir || target

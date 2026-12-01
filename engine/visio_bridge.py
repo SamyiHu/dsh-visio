@@ -25,7 +25,7 @@ import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from vsdx_core import Vsdx, VsdxError  # noqa: E402
+from vsdx_core import Vsdx, VsdxError, backup_file, xml_safe  # noqa: E402
 import blank_doc  # noqa: E402
 
 try:
@@ -47,6 +47,15 @@ except Exception:
 MAX_BACKUPS = 20
 DRAWING_EXT = (".vsdx", ".vsdm")
 BAD_NAME = re.compile(r'[\\/:*?"<>|\r\n\t]')
+#: Cells that hold a number; writing "abc" into one used to drop the cell and
+#: silently collapse the shape to zero size.
+NUMERIC_CELLS = frozenset((
+    "PinX", "PinY", "Width", "Height", "LocPinX", "LocPinY", "Angle",
+    "BeginX", "BeginY", "EndX", "EndY", "TxtWidth", "TxtHeight",
+    "LineWeight", "LinePattern", "Rounding", "ObjType", "ShapeRouteStyle",
+))
+#: Numeric cells where a non-positive value is physically meaningless.
+SIZED_CELLS = frozenset(("Width", "Height"))
 CELL_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,63}$")
 
 
@@ -62,6 +71,7 @@ def text(value, field: str, limit: int = 4000) -> str:
         return ""
     if not isinstance(value, str):
         raise BadRequest("%s must be a string" % field)
+    value = xml_safe(value)
     if len(value) > limit:
         raise BadRequest("%s is too long (max %d characters)" % (field, limit))
     return value
@@ -76,6 +86,15 @@ def number(value, field: str):
     if out != out or abs(out) > 1e6:
         raise BadRequest("%s is out of range" % field)
     return out
+
+
+def shape_ref(req) -> str:
+    """The shape id of a request.  An empty one used to surface as "shape  not
+    found", which reads like a renderer bug instead of a missing argument."""
+    value = text(req.get("shape_id"), "shape_id", 40).strip()
+    if not value:
+        raise BadRequest("shape_id is required")
+    return value
 
 
 def drawing_path(value, must_exist: bool = True) -> str:
@@ -447,12 +466,21 @@ def action_create(req):
     if not name.lower().endswith(DRAWING_EXT):
         name += ".vsdx"
     path = os.path.join(folder, name)
-    if os.path.exists(path) and req.get("overwrite") is not True:
+    replacing = os.path.exists(path)
+    if replacing and req.get("overwrite") is not True:
         raise BadRequest("file already exists: %s" % path)
     width = number(req.get("width") or 11.0, "width")
     height = number(req.get("height") or 8.5, "height")
-    blank_doc.create(path, width=width, height=height, page_name=text(req.get("pageName"), "pageName", 60) or "Page-1",
-                     title=text(req.get("title"), "title", 200))
+    if replacing:
+        # Overwriting replaces the visitor's drawing: keep the old bytes the same
+        # way every save does, otherwise "overwrite" is the one silent way to lose one.
+        backup_file(path, MAX_BACKUPS)
+    try:
+        blank_doc.create(path, width=width, height=height,
+                         page_name=text(req.get("pageName"), "pageName", 60) or "Page-1",
+                         title=text(req.get("title"), "title", 200))
+    except ValueError as exc:            # page size / folder: the caller's mistake
+        raise BadRequest(str(exc))
     title = text(req.get("title"), "title", 200).strip()
     if title:
         doc = load_doc(path)
@@ -483,9 +511,7 @@ def action_get_shape(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
-    if not sid:
-        raise BadRequest("shape_id is required")
+    sid = shape_ref(req)
     return {"ok": True, "detail": detail_of(doc, sid, page)}
 
 
@@ -493,7 +519,7 @@ def action_set_text(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     value = text(req.get("text"), "text", 4000)
     doc.set_text(sid, value, page)
     save_doc(doc, req.get("backup", True))
@@ -504,7 +530,7 @@ def action_set_cells(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     cells = req.get("cells") or {}
     formulas = req.get("formula") or {}
     if not isinstance(cells, dict) or not isinstance(formulas, dict):
@@ -517,6 +543,17 @@ def action_set_cells(req):
             raise BadRequest("invalid cell name: %s" % name)
         if isinstance(value, bool) or not isinstance(value, (int, float, str)):
             raise BadRequest("cell %s must be a string or number" % name)
+        if name in NUMERIC_CELLS and not isinstance(value, (int, float)):
+            try:
+                float(str(value).strip())
+            except (TypeError, ValueError):
+                raise BadRequest("cell %s must be a number, got %r" % (name, value))
+        if name in SIZED_CELLS:
+            try:
+                if float(str(value).strip()) <= 0:
+                    raise BadRequest("cell %s must be greater than 0" % name)
+            except (TypeError, ValueError):
+                raise BadRequest("cell %s must be a number, got %r" % (name, value))
         clean[name] = value
     doc.set_cells(sid, clean, page, formulas=formulas or None,
                   replace_formula=bool(req.get("force")))
@@ -530,7 +567,7 @@ def action_add_port(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     x = number(req.get("x") if req.get("x") is not None else 0.5, "x")
     y = number(req.get("y") if req.get("y") is not None else 0.5, "y")
     doc.add_port(sid, x, y, page)
@@ -543,7 +580,7 @@ def action_paragraph(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     on = bool(req.get("bullet"))
     char = text(req.get("char") or "•", "char", 4)
     doc.set_bullet(sid, on, char, page)
@@ -606,7 +643,7 @@ def action_move(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     kwargs = {}
     for key in ("x", "y", "w", "h", "angle"):
         if req.get(key) is not None:
@@ -627,7 +664,7 @@ def action_set_prop(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     name = text(req.get("name"), "name", 120).strip()
     if not name:
         raise BadRequest("name is required")
@@ -666,7 +703,7 @@ def action_set_line(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     start = _point(req, "start")
     end = _point(req, "end")
     if not start or not end:
@@ -907,7 +944,7 @@ def action_delete(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     doc.delete_shape(sid, page)
     save_doc(doc, req.get("backup", True))
     return build_state(path, page, None, notice="已删除形状 #%s" % sid, saved=True)
@@ -924,6 +961,15 @@ def action_normalize(req):
 
 
 # ---- export, snapshot and rendering ---------------------------------------
+
+def _rasterize(svg: str, dpi: float):
+    """PNG rendering with its size guard turned into a BadRequest."""
+    import svg_raster
+    try:
+        return svg_raster.rasterize(svg, scale=dpi)
+    except svg_raster.RasterError as exc:
+        raise BadRequest(str(exc))
+
 
 def export_out(req, path: str, want: str) -> str:
     """Resolve an export target and refuse anything that is not a *want* file.
@@ -959,7 +1005,7 @@ def action_export(req):
         import svg_raster
         out = export_out(req, path, ".png")
         svg = doc.to_svg(page, interactive=False, background=True)
-        svg_raster.rasterize(svg, scale=dpi).save(out)
+        _rasterize(svg, dpi).save(out)
     else:
         raise BadRequest("format must be svg or png")
     return {"ok": True, "out": out}
@@ -1206,7 +1252,7 @@ def action_snapshot(req):
     for page_no in pages:
         target = os.path.join(out_dir, "%s-p%d.png" % (stem, page_no))
         svg = doc.to_svg(page_no, interactive=False, background=False)
-        svg_raster.rasterize(svg, scale=dpi).save(target)
+        _rasterize(svg, dpi).save(target)
         files.append(target)
     result = {'ok': True, 'path': path, 'pages': len(pages), 'files': files}
     if req.get('review'):
@@ -1290,6 +1336,8 @@ def action_align(req):
     page = page_of(req.get('page'), doc.pages)
     ids = [str(x) for x in (req.get('shape_ids') or [])]
     mode = text(req.get('mode'), 'mode', 20) or 'edges'
+    if mode not in ('edges', 'centres', 'ports'):
+        raise BadRequest('mode must be edges, centres or ports')
     if len(ids) < 2:
         raise BadRequest('shape_ids needs at least 2 ids')
     by_id = {s['id']: s for s in doc.shapes(page)}
@@ -1331,7 +1379,7 @@ def action_move_label(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     dx = number(req.get("dx") or 0, "dx")
     dy = number(req.get("dy") or 0, "dy")
     doc.move_label(sid, dx=dx, dy=dy, page=page)
@@ -1346,7 +1394,7 @@ def action_probe(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     direction = text(req.get("direction"), "direction", 10) or "right"
     result = doc.probe(sid, direction, page=page,
                        gap=number(req.get("gap") or 0.4, "gap"),
@@ -1361,7 +1409,7 @@ def action_duplicate(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     direction = text(req.get("direction"), "direction", 10) or "right"
     result = doc.duplicate(sid, direction=direction,
                            gap=number(req.get("gap") or 0.4, "gap"),
@@ -1377,7 +1425,7 @@ def action_bend(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     x = number(req.get("x"), "x")
     y = number(req.get("y"), "y")
     doc.bend(sid, x, y, page=page)
@@ -1627,7 +1675,7 @@ def action_set_route(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     raw = req.get("points") or []
     points = []
     for item in raw:
@@ -1646,7 +1694,7 @@ def action_clear_route(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     doc.clear_route(sid, page=page)
     save_doc(doc, req.get("backup", True))
     return build_state(path, page, sid, notice="已恢复自动走线", saved=True)
@@ -1657,7 +1705,7 @@ def action_route_style(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     style = text(req.get("style"), "style", 10) or "auto"
     doc.route_style(sid, style, page=page)
     save_doc(doc, req.get("backup", True))
@@ -1670,7 +1718,7 @@ def action_move_segment(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     index = int(number(req.get("index") or 0, "index"))
     delta = number(req.get("delta"), "delta")
     doc.move_segment(sid, index, delta, page=page)
@@ -1723,7 +1771,7 @@ def action_reglue(req):
     path = drawing_path(req.get("path"))
     doc = load_doc(path)
     page = page_of(req.get("page"), doc.pages)
-    sid = text(req.get("shape_id"), "shape_id", 40)
+    sid = shape_ref(req)
     end = text(req.get("end"), "end", 10) or "end"
     to = text(req.get("to"), "to", 40)
     if not to:
@@ -1800,6 +1848,15 @@ ACTIONS = {
 }
 
 
+def _write_reply(line: str, result) -> None:
+    """Write one reply; a lone surrogate cannot be UTF-8 encoded, so fall back to
+    \\uXXXX escapes instead of dying mid-request and taking the engine down."""
+    try:
+        sys.stdout.write(line)
+    except UnicodeEncodeError:
+        sys.stdout.write(json.dumps(result, ensure_ascii=True) + ("\n" if line.endswith("\n") else ""))
+
+
 def handle(request) -> dict:
     action = request.get("action")
     handler = ACTIONS.get(action)
@@ -1824,7 +1881,7 @@ def serve() -> int:
         except Exception as exc:  # noqa: BLE001
             result = {"ok": False, "error": "%s: %s" % (type(exc).__name__, exc),
                       "trace": traceback.format_exc(limit=6)}
-        sys.stdout.write(json.dumps(result, ensure_ascii=False) + "\n")
+        _write_reply(json.dumps(result, ensure_ascii=False) + "\n", result)
         sys.stdout.flush()
     return 0
 
@@ -1845,7 +1902,7 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001 - report, never crash the host
         result = {"ok": False, "error": "%s: %s" % (type(exc).__name__, exc),
                   "trace": traceback.format_exc(limit=6)}
-    sys.stdout.write(json.dumps(result, ensure_ascii=False))
+    _write_reply(json.dumps(result, ensure_ascii=False), result)
     sys.stdout.flush()
     return 0 if result.get("ok") else 1
 

@@ -12,8 +12,12 @@ PKG_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 MASTER_TYPE = "http://schemas.microsoft.com/visio/2010/relationships/master"
 
 
-class StencilError(Exception):
-    pass
+from vsdx_core import VsdxError
+
+
+class StencilError(VsdxError):
+    """Same family as the rest of the engine: a missing or broken stencil is a
+    request error (HTTP 400 / tool failure), not an internal crash."""
 
 
 def _read(zf, name):

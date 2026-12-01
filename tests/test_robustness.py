@@ -118,6 +118,68 @@ class RobustnessTests(unittest.TestCase):
         result = call({"action": "create", "dir": OUT, "name": "drawing", "width": 8, "height": 6})
         self.assertCleanError(result, "already exists")
 
+    # ---- text that XML cannot carry ------------------------------------
+    def test_control_characters_never_corrupt_the_package(self):
+        doc = visio_bridge.load_doc(self.path)
+        sid = doc.add_shape(1, 1, 1, 1.5, 1, "A")
+        doc.save(backup=False)
+        visio_bridge.forget_doc(self.path)
+
+        result = call({"action": "set_text", "path": self.path, "shape_id": sid,
+                       "text": "A\x00B\x01C\x1bD"})
+        self.assertTrue(result.get("ok"), result)
+        visio_bridge.forget_doc(self.path)          # read it back from disk
+        state = call({"action": "open", "path": self.path})
+        self.assertTrue(state.get("ok"), state)
+        self.assertEqual([s["text"] for s in state["shapes"] if s["id"] == sid], ["ABCD"])
+
+    def test_a_lone_surrogate_is_dropped_and_cannot_kill_the_daemon(self):
+        import subprocess
+        doc = visio_bridge.load_doc(self.path)
+        sid = doc.add_shape(1, 1, 1, 1.5, 1, "A")
+        doc.save(backup=False)
+        visio_bridge.forget_doc(self.path)
+
+        # A real child process: the reply used to be UTF-8 encoded, and a lone
+        # surrogate made json.dumps raise, which killed the daemon mid-request.
+        request = ('{"action":"set_text","path":%s,"shape_id":%s,"text":"A\\ud800B"}'
+                   % (json.dumps(self.path), json.dumps(sid)))
+        proc = subprocess.run(
+            [sys.executable, os.path.join(ENGINE, "visio_bridge.py"), "--serve"],
+            input=request + "\n" + json.dumps({"action": "ping"}) + "\n",
+            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        replies = [line for line in proc.stdout.strip().split("\n") if line.strip()]
+        self.assertEqual(len(replies), 2,
+                         "the daemon died on a lone surrogate: %r / %r" % (proc.stdout, proc.stderr))
+        self.assertTrue(json.loads(replies[0]).get("ok"), replies[0])
+        self.assertTrue(json.loads(replies[1]).get("ok"), replies[1])
+
+        visio_bridge.forget_doc(self.path)
+        state = call({"action": "open", "path": self.path})
+        self.assertTrue(state.get("ok"), state)
+        self.assertEqual([s["text"] for s in state["shapes"] if s["id"] == sid], ["AB"])
+
+    # ---- cell and create guards ----------------------------------------
+    def test_text_in_a_numeric_cell_is_refused(self):
+        doc = visio_bridge.load_doc(self.path)
+        sid = doc.add_shape(1, 1, 1, 1.5, 1, "A")
+        doc.save(backup=False)
+        visio_bridge.forget_doc(self.path)
+        self.assertCleanError(call({"action": "set_cells", "path": self.path, "shape_id": sid,
+                                    "cells": {"Width": "abc"}}), "must be a number")
+        self.assertCleanError(call({"action": "set_cells", "path": self.path, "shape_id": sid,
+                                    "cells": {"Width": "-2"}}), "greater than 0")
+        ok = call({"action": "set_cells", "path": self.path, "shape_id": sid, "cells": {"Width": "2.5"}})
+        self.assertTrue(ok.get("ok"), ok)
+
+    def test_create_overwrite_keeps_a_backup(self):
+        before = set(n for n in os.listdir(OUT) if ".bak-" in n)
+        result = call({"action": "create", "dir": OUT, "name": "drawing",
+                       "width": 8, "height": 6, "overwrite": True})
+        self.assertTrue(result.get("ok"), result)
+        added = [n for n in os.listdir(OUT) if ".bak-" in n and n not in before]
+        self.assertTrue(added, "overwriting a drawing left no .bak next to it")
+
     def test_formula_cell_needs_force(self):
         # give the shape a formula, then try to overwrite it with a literal
         doc = visio_bridge.load_doc(self.path)

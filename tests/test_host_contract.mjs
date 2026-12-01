@@ -5,7 +5,7 @@
  *
  * Run:  node tests/test_host_contract.mjs   (needs Python on PATH for the route check)
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -213,27 +213,64 @@ await check('path guard: export refuses another suffix and an outside folder', (
     }
     assert(threw, 'allowed: ' + JSON.stringify(body))
   }
+  const shot = { action: 'snapshot', path: join(folder, 'a.vsdx'), out: 'preview' }
+  internals.guardRequest(stops, shot, ctx, config)
+  assert(shot.out === join(folder, 'preview'),
+    'a relative snapshot folder must be anchored next to the drawing, got ' + shot.out)
   const ok = { action: 'export', path: join(folder, 'a.vsdx'), format: 'svg', out: 'preview.svg' }
   internals.guardRequest(stops, ok, ctx, config)
   assert(new RegExp(escapeRegExp(folder) + '[/\\\\]preview\\.svg$').test(ok.out),
     'a relative out must be anchored next to the drawing, got ' + ok.out)
 })
 
-await check('path guard: only a successful listing widens the write surface', () => {
+await check('path guard: a listing unlocks writes only when the panel grants it', () => {
   const stops = new internals.PathStops()
   const picked = join(ROOT, '_guardpicked')
   const listBody = { action: 'list', dir: picked }
   internals.guardRequest(stops, listBody, ctx, config)
   let refused = false
   try {
-    internals.guardRequest(stops, { action: 'create', dir: join(ROOT, '_guardother'), name: 'fresh' }, ctx, config)
+    internals.guardRequest(stops, { action: 'create', dir: picked, name: 'fresh' }, ctx, config)
   } catch {
     refused = true
   }
-  assert(refused, 'an attempted (not yet successful) listing already unlocked the folder')
-  internals.rememberPaths(stops, { dir: picked })
+  assert(refused, 'a bare listing (which reads are allowed to do) unlocked the folder for writes')
+
+  internals.rememberPaths(stops, { dir: picked }, { grant: true })
   internals.guardRequest(stops, { action: 'create', dir: picked, name: 'fresh' }, ctx, config)
-  assert(stops.covers(join(picked, 'fresh.vsdx')), 'create was refused after a successful listing')
+  assert(stops.covers(join(picked, 'fresh.vsdx')), 'create was refused after the panel granted the folder')
+
+  const opened = join(ROOT, '_guardopened')
+  internals.rememberPaths(stops, { path: join(opened, 'x.vsdx') })
+  assert(stops.covers(join(opened, 'x.vsdx')), 'opening a drawing must make its folder writable')
+
+  let mutationRefused = false
+  try {
+    internals.guardRequest(stops, { action: 'set_text', path: join(ROOT, 'nowhere', 'y.vsdx'), text: 'x' }, ctx, config)
+  } catch {
+    mutationRefused = true
+  }
+  assert(mutationRefused, 'editing a drawing outside every opened folder must be refused')
+})
+
+await check('bridge: the request right after an engine edit still succeeds', async () => {
+  // Editing any engine file changes the fingerprint and makes the pool restart its
+  // child. The request that triggered the restart used to fail ("engine exited with
+  // code null") because the *old* child's exit handler nulled the pool's new child.
+  const sample = join(ROOT, 'engine', 'kinds.py')
+  const before = statSync(sample)
+  const cold = await internals.runBridge(config, { action: 'ping' })
+  assert(cold && cold.engine, 'cold ping failed: ' + JSON.stringify(cold))
+  const later = new Date(Date.now() + 2000)
+  utimesSync(sample, later, later)
+  try {
+    const after = await internals.runBridge(config, { action: 'ping' })
+    assert(after && after.engine, 'the first request after an engine edit failed: ' + JSON.stringify(after))
+  } finally {
+    utimesSync(sample, before.atime, before.mtime)
+  }
+  const again = await internals.runBridge(config, { action: 'ping' })
+  assert(again && again.engine, 'the pool did not recover: ' + JSON.stringify(again))
 })
 
 // ---- routes + real bridge round trip (carried over from the master suite) --

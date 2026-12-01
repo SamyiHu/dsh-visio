@@ -27,7 +27,7 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 |---|---|
 | 面板预览与 PNG 是同一张 SVG | `visio_bridge` 只把 `to_svg()` 交给栅格器；`tests/test_svg_raster.py` 检查元素覆盖与像素 |
 | schema 里的 action 枚举 = 实现表 = 引擎能处理的动作 | `lib/actions.js` 的 key 生成枚举；`npm run check` 核对每个 handler 调用的动作都存在于引擎 `ACTIONS` |
-| 任何写操作都经过路径守卫 | `guardRequest`（`OUT_IS_FILE` + `create` 的 dir）；新增写文件的 action 必须在这里放行规则 |
+| 任何写操作都经过路径守卫 | `guardRequest` 检查 `path` / `dir` / `out` 三处；`list` 只有面板带 `grant: true` 才扩大写面；新增写文件的 action 必须同时加进 `MUTATING` |
 | 失败必须是工具失败 | handler 抛异常 → `execute` 抛异常；绝不返回"看起来成功"的文本 |
 | 中英文案键集一致、UI 里没有硬编码中文 | `tests/test_client_contract.mjs` |
 | 版本号一致 | `package.json#version` == `client.js#CLIENT_BUILD`，`npm run check` + 契约测试都查 |
@@ -144,6 +144,7 @@ node tests/make_uicheck.mjs          # 生成右栏布局页，可在真浏览�
 | `tests/test_svg_raster.py` | PNG ↔ 面板同源：元素覆盖、旋转、虚线、箭头、尺寸 |
 | `tests/test_tool_integration.mjs` | 用真实引擎跑工具端到端 |
 | `tests/test_host_contract.mjs` | schema ↔ handler ↔ 引擎动作、路径守卫、指纹、真实桥往返 |
+| `tests/test_user_scenarios.mjs` | 真实 HTTP + 真实引擎跑一遍用户操作：建图→连线→导出→撤销，Agent 工具链，以及粘贴乱字符、覆盖、导出到新目录这类真实场景 |
 | `tests/test_client_render.mjs` | 无头渲染面板/检查器/弹窗（含新手指引卡与 `?` 按钮） |
 | `tests/test_client_contract.mjs` | i18n 键对齐、无硬编码中文、无调试残留、版本一致 |
 | `scripts/check.mjs` | 语法、py_compile、动作对账、发布清单覆盖 |

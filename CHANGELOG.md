@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Text XML cannot carry no longer corrupts the drawing**: a control character (`\x00`,
+  `\x01`, `\x1b`…) or a lone surrogate — half an emoji, what a JS `slice()` or a truncated
+  model string leaves behind — went straight into the page part. The saved package then
+  failed to parse and the drawing stopped opening; the surrogate case also killed the
+  engine daemon mid-reply. Text is sanitised on the way in, and the reply writer falls back
+  to `\u` escapes instead of dying.
+- **Editing an engine module no longer costs a request**: the fingerprint restart left the
+  pool tracking a child it had already killed, so the request that triggered the restart
+  failed with "engine exited with code null" and the fresh process was orphaned. The pool
+  now ignores the exit of a child it has already replaced.
+- **The path guard confines writes again**: a bare `list` no longer unlocks a folder for
+  writing (the panel passes `grant: true` when the user picks one), editing a drawing that
+  lives outside the opened folders is refused, and a relative `snapshot` folder is anchored
+  next to the drawing instead of the Host's working directory.
+- **`set_cells` refuses text in a numeric cell**: `Width: "abc"` used to drop the cell and
+  collapse the shape to zero width without an error. Numeric cells must parse as numbers
+  and `Width`/`Height` must be positive.
+- **`create` with `overwrite` keeps a `.bak`**: replacing a drawing was the one write that
+  left no way back.
+- **Readable failures instead of tracebacks**: a missing stencil, a bad `align` mode, an
+  impossible page size and a rasterisation that would need a gigapixel canvas now return a
+  400 with a sentence; a missing `shape_id` is named instead of "shape  not found".
+- **New `tests/test_user_scenarios.mjs`** drives the flows a person actually performs
+  (create → draw → connect → export → undo, the agent tool path, and the awkward cases:
+  pasted junk text, overwrite, export to a new folder, editing outside the panel).
+
 ### Documentation
 
 - **README 变短，细节进 docs/**：README / README.en 只留介绍、截图、安装、五分钟上手和一张文档索引表。

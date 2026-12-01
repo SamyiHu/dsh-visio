@@ -108,7 +108,7 @@ export function apply(ctx, config = {}) {
         }
         guardRequest(stops, body, ctx, config)
         const result = await runBridge(config, body)
-        rememberPaths(stops, result)
+        rememberPaths(stops, result, { grant: body.grant === true })
         json(response, 200, result)
       }),
     ]
