@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import os
+import math
 import re
 import shutil
 import zipfile
@@ -2016,8 +2017,14 @@ class Vsdx:
             "variants": v0,
         }
 
-    def _master_outline(self, master_id):
-        """Outline of a master's first shape, as 0..1 fractions of its own box."""
+    def _master_geometry(self, master_id):
+        """Every Geometry section of a master's first shape, in master-local inches.
+
+        Real Visio stencils are mostly Rel* rows (fractions of the master box) and
+        frequently carry several sections (a body plus cut-outs, or an Ellipse
+        row for a circle).  Instances of those masters have no Geometry of their
+        own, so this is the only outline the preview can draw.
+        """
         try:
             meta = self.masters().get(str(master_id))
             if not meta or not meta.get("part"):
@@ -2033,24 +2040,56 @@ class Vsdx:
         mh = _f(sh, "Height", 0.0)
         if not mw or not mh:
             return None
-        sec = None
-        for candidate in sh.findall(_v("Section")):
-            if candidate.get("N") == "Geometry":
-                sec = candidate
-                break
-        if sec is None:
-            return None
-        pts = []
-        for row in sec.findall(_v("Row")):
-            kind = row.get("T") or ""
-            if not (kind.endswith("MoveTo") or kind.endswith("LineTo")):
-                return None
-            x = _f(row, "X", 0.0)
-            y = _f(row, "Y", 0.0)
-            if not kind.startswith("Rel"):
-                x, y = x / mw, y / mh
-            pts.append((x, y))
-        return (pts, mw, mh) if len(pts) >= 4 else None
+
+        def cells_of(node):
+            return {c.get("N"): c.get("V") for c in node.findall(_v("Cell"))}
+
+        paths = []
+        for sec in sh.findall(_v("Section")):
+            if sec.get("N") != "Geometry":
+                continue
+            sec_cells = cells_of(sec)
+            if str(sec_cells.get("NoShow") or "0") not in ("0", ""):
+                continue
+            no_fill = str(sec_cells.get("NoFill") or "0") not in ("0", "")
+            no_line = str(sec_cells.get("NoLine") or "0") not in ("0", "")
+            current = None
+            for row in sec.findall(_v("Row")):
+                kind = str(row.get("T") or "")
+                rc = cells_of(row)
+
+                def val(name, default=0.0):
+                    try:
+                        raw = rc.get(name)
+                        return float(raw) if raw not in (None, "") else default
+                    except (TypeError, ValueError):
+                        return default
+
+                rel = kind.startswith("Rel")
+                base = kind[3:] if rel else kind
+                if base in ("MoveTo", "LineTo", "PolylineTo", "ArcTo", "NURBSTo", "SplineKnot"):
+                    x, y = val("X"), val("Y")
+                    if rel:
+                        x, y = x * mw, y * mh
+                    if base == "MoveTo" or current is None:
+                        current = [(x, y)]
+                        paths.append({"pts": current, "closed": False,
+                                      "no_fill": no_fill, "no_line": no_line})
+                    else:
+                        current.append((x, y))
+                elif base == "Ellipse":
+                    cx, cy, rx, ry = val("X"), val("Y"), val("A"), val("B")
+                    if rel:
+                        cx, cy, rx, ry = cx * mw, cy * mh, rx * mw, ry * mh
+                    paths.append({"ellipse": (cx, cy, abs(rx), abs(ry)), "closed": True,
+                                  "no_fill": no_fill, "no_line": no_line})
+                    current = None
+        for path in paths:
+            pts = path.get("pts")
+            if pts and len(pts) > 2:
+                (x0, y0), (x1, y1) = pts[0], pts[-1]
+                path["closed"] = abs(x0 - x1) < 1e-6 and abs(y0 - y1) < 1e-6
+        return (paths, mw, mh) if paths else None
 
     def geometry_paths(self, shape_id, page: int = 1):
         """Real outline of a shape in page coordinates (inches, y up).
@@ -2139,19 +2178,36 @@ class Vsdx:
             if _found and len(spread) < len(_found[0]):
                 need_master = True
         if need_master and master_id:
-            # The generator can leave a broken local Geometry (X rows only).  A
-            # master instance still has a usable outline in its master part.
-            found = self._master_outline(master_id)
+            # Two cases land here: our own generator can leave a broken local
+            # Geometry (X rows only), and a drawing authored in Visio gives the
+            # instance no Geometry at all — only a Master id.  Either way the
+            # outline lives in the master part, scaled into the instance box.
+            found = self._master_geometry(master_id)
             if found:
-                outline, mw, mh = found
+                subpaths, mw, mh = found
                 iw = w or mw
                 ih = h or mh
-                return [{
-                    "pts": [(ox + fx * iw, oy + fy * ih) for fx, fy in outline],
-                    "closed": True,
-                    "no_fill": False,
-                    "no_line": False,
-                }]
+                sx = iw / mw
+                sy = ih / mh
+                scaled = []
+                for path in subpaths:
+                    if "ellipse" in path:
+                        cx0, cy0, rx, ry = path["ellipse"]
+                        scaled.append({
+                            "ellipse": (ox + (mw - cx0 if fx else cx0) * sx,
+                                        oy + (mh - cy0 if fy else cy0) * sy,
+                                        rx * sx, ry * sy),
+                            "closed": True,
+                            "no_fill": path["no_fill"], "no_line": path["no_line"],
+                        })
+                        continue
+                    pts = [(ox + (mw - px if fx else px) * sx,
+                            oy + (mh - py if fy else py) * sy) for px, py in path["pts"]]
+                    scaled.append({
+                        "pts": pts, "closed": path["closed"],
+                        "no_fill": path["no_fill"], "no_line": path["no_line"],
+                    })
+                return scaled
         return paths
 
     def geometry_points(self, shape_id, page: int = 1):
@@ -2400,12 +2456,47 @@ class Vsdx:
                            '<path d="M 0 0 L 10 5 L 0 10 z" fill="%s"/></marker>' % (_c.lstrip("#"), _c))
             out.append("</defs>")
         by_id = {sh["id"]: sh for sh in shapes}
+
+        def group_matrix(shape):
+            """Rotation of a shape's group ancestors, as one SVG matrix (or None).
+
+            Sub-shapes carry coordinates in their group's local space; a rotated
+            group used to be dropped from the preview because only depth==0 shapes
+            were painted.  Nested rotations compose about each ancestor's centre.
+            """
+            chain, node, seen = [], shape, set()
+            while node.get("parent") and node["parent"] not in seen:
+                seen.add(node["parent"])
+                parent = by_id.get(node["parent"])
+                if parent is None:
+                    break
+                if parent.get("angle"):
+                    chain.append(parent)
+                node = parent
+            if not chain:
+                return None
+            m = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+            for parent in reversed(chain):
+                ang = math.radians(-(parent.get("angle") or 0.0))
+                cx = parent["bbox"]["x"] + parent["bbox"]["w"] / 2.0
+                cy = H - (parent["bbox"]["y"] + parent["bbox"]["h"] / 2.0)
+                ca, sa = math.cos(ang), math.sin(ang)
+                rot = (ca, sa, -sa, ca, cx - ca * cx + sa * cy, cy - sa * cx - ca * cy)
+                m = (rot[0] * m[0] + rot[2] * m[1], rot[1] * m[0] + rot[3] * m[1],
+                     rot[0] * m[2] + rot[2] * m[3], rot[1] * m[2] + rot[3] * m[3],
+                     rot[0] * m[4] + rot[2] * m[5] + rot[4], rot[1] * m[4] + rot[3] * m[5] + rot[5])
+            return m
+
         page_routes, route_issues = self.page_routes(page)
         self.route_issues = route_issues
         open_group = (lambda sid: '<g data-shape-id="%s">' % _esc(sid)) if interactive else (lambda sid: "<g>")
         for s in shapes:
-            if s["connector"] or s["depth"] != 0 or s.get("type") == "Guide":
+            if s["connector"] or s.get("type") == "Guide":
                 continue
+            group_m = group_matrix(s)
+            if group_m:
+                out.append(('<g data-shape-id="%s" ' % _esc(s["id"]) if interactive else "<g ")
+                           + 'transform="matrix(%0.6f %0.6f %0.6f %0.6f %0.4f %0.4f)">' % group_m)
             # 1-D lines are drawn by their own pass below: their box is zero-height
             # most of the time, which the shape loop skips outright.
             if s.get("line"):
@@ -2540,6 +2631,8 @@ class Vsdx:
                 out.append('<text x="%0.3f" y="%0.3f" font-size="0.09" fill="#C0392B" text-anchor="start">#%s</text>'
                            % (x, y - 0.03, s["id"]))
             out.append("</g>")
+            if group_m:
+                out.append("</g>")
         _shape_out = out
         out = []
         for s in shapes:

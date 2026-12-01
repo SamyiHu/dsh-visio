@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Master instances render from the master**: a drawing made with a real Visio stencil has
+  instances with no Geometry of their own, so the preview showed text only. `_master_geometry`
+  now parses every Geometry section of the master (Rel* rows, absolute rows, Ellipse rows) and
+  scales it into the instance box, honouring FlipX/FlipY.
+- **Group children render**: children (`depth > 0`) were skipped outright. They are painted
+  with their own geometry, and a rotated group composes its rotation into a matrix over the
+  whole set (nested groups included).
+- **Two new test files** pin both behaviours (`tests/test_master_geometry.py`,
+  `tests/test_group_render.py`, 7 cases) and run in `npm test` and CI.
 - **Guided tour**: the first-run card now has a **Start the tour** button that walks the
   four steps with a spotlight over the folder box, the file list, the canvas and the Agent
   switch (skippable, remembered per browser, re-openable from the header "?").

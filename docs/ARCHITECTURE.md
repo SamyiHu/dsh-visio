@@ -34,6 +34,18 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 | 改了引擎立刻生效 | 桥进程池按 `engine/*.py`、`engine/*.json` 的 mtime+size 指纹重启，新增文件自动纳入 |
 | 发布包自洽 | `package.json#files` 必须覆盖运行时加载的文件（`npm run check` 检查） |
 
+## 预览是怎么画出来的
+
+`Vsdx.to_svg()` 是唯一图源（面板、PNG、快照都吃它），顺序是：
+
+1. 遍历页面形状（含编组成员，`depth > 0` 不再跳过）；
+2. 每个形状取自己的 `Geometry`；没有就用 `_master_geometry()` 读模具部件的几何（`Rel*` 行按模具宽高换算，`Ellipse` 行单独成椭圆），按实例框缩放并处理 `FlipX/FlipY`；
+3. 有旋转编组时，把上级编组的旋转合成为一个 `matrix(...)` 包在形状外（支持嵌套）；
+4. 文字按 `TxtWidth` 软换行、按形状框居中，逐行发 `<text>`；
+5. 连接线单独一遍：几何点来自 `drawn_points()`，端点箭头由 `<marker>` 提供。
+
+渲染管线的回归由三个测试把守：`test_svg_raster.py`（PNG 与 SVG 同源）、`test_master_geometry.py`（母版实例）、`test_group_render.py`（编组成员与旋转）。
+
 ## 常见改动怎么做
 
 **加一个 Agent action**

@@ -184,11 +184,12 @@ The published package ships `tests/`, so the suite can run straight from `node_m
 ## Limitations
 
 - SVG preview approximates Visio typography (line breaking by width estimate).
-- **Master instances and groups do not participate in the preview**: `_master_layers` merges
-  only master cells (colour/font/text anchors), not master `Geometry`; group children
-  (`depth > 0`) are skipped while rendering. Drawings made from official Visio stencils or
-  groups may show only text. `stencil_add` works around this by flattening master geometry
-  into inline rows on the instance.
+- **Masters and groups** now render: master instances use the master's own `Geometry`
+  (`Rel*` rows, `Ellipse` rows) scaled into the instance box, and group children are drawn
+  with their ancestors' rotation composed in (`tests/test_master_geometry.py`,
+  `tests/test_group_render.py`). Still incomplete: a master whose part holds several
+  sub-shapes only contributes its first shape; resizing a group does not scale its children;
+  skew transforms are not supported.
 - **PNG export and the panel preview are the same SVG**: `engine/svg_raster.py` interprets
   the output of `to_svg()` (`transform`, `<line>`, `<marker>` arrow heads, dashes,
   `fill-opacity`), paints at 2x and downsamples. `tests/test_svg_raster.py` walks a real
