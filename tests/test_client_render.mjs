@@ -173,7 +173,7 @@ const state = {
 // Hook order of VisioPanel: config, configError, folder, folderDraft, files, filesBusy,
 // filesError, doc, selected, busy, error, notice, tab, createOpen.
 const config = { ok: true, defaultFolder: state.folder, folderOk: true, python: 'python', pythonOk: true, engine: 'visio_bridge/1.0.0' }
-seeded = [config, '', state.folder, state.folder, [], false, '', true, state, '1', false, '', '', 'shapes', true, false, false]
+seeded = [config, '', state.folder, state.folder, [], false, '', true, state, [], '', '1', false, '', '', 'shapes', true, false, false]
 const loadedTree = render(panel, { t: (key) => key, pickFolder: async () => null })
 const loadedText = textOf(loadedTree)
 assert.ok(loadedText.includes('demo.vsdx'), 'header should show the file name')
@@ -197,10 +197,23 @@ const propInputs = findAll(loadedTree, (n) => n.type === 'input' && n.props?.def
 assert.equal(propInputs.length, 1, 'shape-data row missing')
 
 // ---- 3. create dialog -----------------------------------------------------
-seeded = [config, '', state.folder, state.folder, [], false, '', true, null, null, false, '', '', 'shapes', true, false, true]
+seeded = [config, '', state.folder, state.folder, [], false, '', true, null, [], '', null, false, '', '', 'shapes', true, false, true]
 const dialogTree = render(panel, { t: (key) => key, pickFolder: async () => null })
 assert.ok(findAll(dialogTree, (n) => n.props?.className === 'dshv-dialog').length === 1, 'create dialog missing')
 assert.ok(textOf(dialogTree).includes('createTitle'))
+
+// ---- 3b. tabs: two drawings open, the active one marked -------------------
+seeded = [config, '', state.folder, state.folder, [], false, '', true, state,
+  [{ path: state.path, name: state.name }, { path: 'C:\\other.vsdx', name: 'other.vsdx' }],
+  state.path, '1', false, '', '', 'shapes', true, false, false]
+const tabbed = render(panel, { t: (key) => key, pickFolder: async () => null })
+assert.equal(findAll(tabbed, (n) => n.props?.className === 'dshv-docTabs').length, 1, 'tab strip missing')
+assert.equal(findAll(tabbed, (n) => n.props?.className === 'dshv-docTab').length, 1,
+  'the inactive tab is missing')
+assert.equal(findAll(tabbed, (n) => n.props?.className === 'dshv-docTab active').length, 1,
+  'the active tab is not marked')
+assert.equal(findAll(tabbed, (n) => n.props?.className === 'dshv-docTabX').length, 2,
+  'each tab needs its close button')
 
 // ---- 4. sidebar icon renders ---------------------------------------------
 const icon = calls.slots.find((slot) => slot.name === 'sidebar.panellist')?.component

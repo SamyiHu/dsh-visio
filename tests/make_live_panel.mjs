@@ -26,6 +26,7 @@ const html = `<!doctype html><meta charset="utf-8">
     box-shadow:0 12px 40px rgba(0,0,0,.16);overflow:hidden}
 </style>
 <div id="root"></div>
+<div id="overlay"></div>
 <script src="/tests/vendor/react.production.min.js"></script>
 <script src="/tests/vendor/react-dom.production.min.js"></script>
 <script>
@@ -40,7 +41,21 @@ const html = `<!doctype html><meta charset="utf-8">
     }
     if (String(url).includes('/agent')) return json({ ok: true, enabled: true })
     if (String(url).includes('/op')) {
-      if (body.action === 'list') return json({ ok: true, dir: body.dir, files: [] })
+      const dir = body.dir || 'C:\\\\Users\\\\SOC\\\\Documents\\\\visio-demo'
+      if (body.action === 'list') {
+        return json({ ok: true, dir, files: [
+          { name: 'agent-flow.vsdx', path: dir + '\\\\agent-flow.vsdx', size: 2048 },
+          { name: 'ref-arch.vsdx', path: dir + '\\\\ref-arch.vsdx', size: 4096 },
+        ] })
+      }
+      if (body.action === 'open' || body.action === 'render') {
+        const path = String(body.path || dir + '\\\\agent-flow.vsdx')
+        const name = path.split(/[\\\\/]/).pop()
+        return json({ ok: true, path, name, folder: dir, page: 1, pageCount: 1,
+          pageName: 'Page-1', pageSize: { w: 8.5, h: 5.5 }, pages: [{ index: 1, name: 'Page-1' }],
+          shapes: [], masters: [], mtime: 1, canUndo: false, canRedo: false,
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8.5 5.5"><rect x="0" y="0" width="8.5" height="5.5" fill="#ffffff"/></svg>' })
+      }
       return json({ ok: true })
     }
     return json({ ok: true })
@@ -73,6 +88,12 @@ const html = `<!doctype html><meta charset="utf-8">
   ReactDOM.createRoot(document.getElementById('root')).render(
     React.createElement(panel, { t, pickFolder: async () => null }),
   )
+  const overlay = slots.find((entry) => entry.spec.name === 'shell.overlay').component
+  if (overlay) {
+    ReactDOM.createRoot(document.getElementById('overlay')).render(
+      React.createElement(overlay, { t, pickFolder: async () => null }),
+    )
+  }
 </script>`
 
 writeFileSync(join(OUT, 'live-panel.html'), html)

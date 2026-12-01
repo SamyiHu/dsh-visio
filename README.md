@@ -83,7 +83,8 @@ dsh plugin --profile desktop add github:SamyiHu/dsh-visio
 
 ## 使用
 
-- 侧栏 → **Visio 图纸** 打开面板；浮动画布按钮可以把同一张图放进可拖动的独立窗口。
+- 侧栏 → **Visio 图纸** 打开面板；右下角的悬浮球（悬停展开成胶囊）把同一块面板放进可拖动的独立窗口。
+- **多开像 VS Code 一样用标签**：点左侧文件列表里的 `.vsdx` 就多开一个标签，标签上可切换、`×` 关闭，状态会记住；侧栏和浮窗各有自己的标签，所以可以「侧栏看一张、浮窗看另一张」做对比。
 - 选目录 → 点一个 `.vsdx`：左边树列页面和形状，右边改选中形状的属性。
 - Agent 侧直接说需求即可，模型会调 `visio` 工具：
   `open`、`text`、`get_shape`、`list`、`create`、`add_shape`、`add_freeform`、`move`、`align`、`swimlane`、

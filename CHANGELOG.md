@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Tabs, like an editor**: opening a drawing no longer replaces the canvas — it adds a tab
+  (switch, close, remembered across restarts). The floating window keeps its own tab set, so
+  the sidebar can show the agent's drawing while the float shows a reference drawing.
 - **Masters with several shapes**: a master part is a mini page — an icon plus a label, a
   callout with a pointer. `_master_geometry` now walks every shape in the part, normalises
   the union box and scales the whole set into the instance, instead of drawing only the first.

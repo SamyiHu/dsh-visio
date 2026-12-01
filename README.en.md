@@ -100,8 +100,12 @@ Requires Python 3.9+ on `PATH` (or set `pythonPath` in the plugin config / `DSH_
 
 ## Usage
 
-- Sidebar → **Visio 图纸** opens the panel; the floating canvas button opens the same
-  drawing in a draggable window.
+- Sidebar → **Visio 图纸** opens the panel; the floating orb (bottom right, expands into a
+  capsule on hover) puts the same panel in a draggable window.
+- **Multiple drawings open like VS Code tabs**: clicking a `.vsdx` in the file list adds a tab
+  that can be switched and closed (`×`), remembered across restarts. The sidebar and the
+  floating window keep their own tabs, so one can show the agent's drawing while the other
+  shows a reference drawing.
 - Pick a folder, click a `.vsdx`; the left tree lists pages and shapes, the right pane edits
   the selection.
 - From the agent side: ask for a drawing and the model calls the `visio` tool:

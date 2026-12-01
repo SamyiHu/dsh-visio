@@ -37,6 +37,8 @@ window.__ModuleLoader__.load({
     // the panel working when storage is unavailable.
     const FOLDER_KEY = 'dsh-visio.folder'
     const FOLLOW_KEY = 'dsh-visio.follow'
+    const TABS_KEY = 'dsh-visio.tabs'
+    const TABS_ACTIVE = 'dsh-visio.tab'
     const GUIDE_KEY = 'dsh-visio.guide'
     const store = {
       get(key, fallback = '') {
@@ -76,6 +78,7 @@ window.__ModuleLoader__.load({
       noFiles: '这个文件夹里没有 .vsdx 文件',
       noDocTitle: '还没有打开图纸',
       noDocBody: '从左侧选择一个 .vsdx，或者新建一张空白图纸。预览、修改和保存都在这里完成，不需要安装 Visio。',
+      tabClose: '关闭标签',
       followOn: '跟随 Agent 目录',
       followOff: '手动目录',
       followTip: '默认使用 Agent 当前的工作目录，模型刚生成的图纸会直接出现在列表里；手动选目录后改为手动模式',
@@ -263,6 +266,7 @@ window.__ModuleLoader__.load({
       noFiles: 'No .vsdx files in this folder',
       noDocTitle: 'No drawing open',
       noDocBody: 'Pick a .vsdx on the left, or create a blank drawing. Preview, edits and saves all happen here — Visio is not required.',
+      tabClose: 'Close tab',
       followOn: 'Following agent folder',
       followOff: 'Manual folder',
       followTip: 'Uses the agent\'s working directory, so a drawing the model just made is already listed. Picking a folder switches to manual.',
@@ -964,6 +968,12 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       // Whether the agent-side visio tool is enabled (host-side switch).
       const [agentOn, setAgentOn] = useState(true)
       const [doc, setDoc] = useState(null)
+      // Tabs, like an editor: one per open drawing; `doc` is the active one.
+      const [tabs, setTabs] = useState(() => {
+        const saved = store.json(TABS_KEY)
+        return Array.isArray(saved) ? saved.filter((tab) => tab && typeof tab.path === 'string') : []
+      })
+      const [activePath, setActivePath] = useState(() => store.get(TABS_ACTIVE, ''))
       const [selected, setSelected] = useState(null)
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState('')
@@ -1224,6 +1234,32 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         }
       }, [agentOn])
 
+      const tabsRef = useRef(tabs)
+      useEffect(() => { tabsRef.current = tabs }, [tabs])
+
+      const rememberTabs = useCallback((next, active) => {
+        setTabs(next)
+        store.set(TABS_KEY, JSON.stringify(next))
+        if (active !== undefined) {
+          setActivePath(active)
+          store.set(TABS_ACTIVE, active)
+        }
+      }, [])
+
+      /** Add or refresh one tab. Uses the functional form so a close() that just
+       *  removed this path cannot be undone by a stale list. */
+      const upsertTab = useCallback((entry) => {
+        setTabs((list) => {
+          const next = list.some((tab) => tab.path === entry.path)
+            ? list.map((tab) => (tab.path === entry.path ? entry : tab))
+            : list.concat([entry])
+          store.set(TABS_KEY, JSON.stringify(next))
+          return next
+        })
+        setActivePath(entry.path)
+        store.set(TABS_ACTIVE, entry.path)
+      }, [])
+
       const openFile = useCallback(async (path, page) => {
         store.set(LAST_DOC, path)
         setSelected(null)
@@ -1233,9 +1269,32 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           setError('')
           store.set(FOLDER_KEY, state.folder)
           if (state.folder !== folder) setFolder(state.folder)
+          upsertTab({ path: state.path, name: state.name || state.path })
         }
         return state
-      }, [runOp, folder])
+      }, [runOp, folder, upsertTab])
+
+      const switchTab = useCallback(async (path) => {
+        if (!path || path === activePath) return
+        await openFile(path, 1)
+      }, [activePath, openFile])
+
+      const closeTab = useCallback(async (path) => {
+        const list = tabsRef.current.filter((tab) => tab.path !== path)
+        if (path !== activePath) {
+          rememberTabs(list, activePath)
+          return
+        }
+        const next = list[list.length - 1]
+        rememberTabs(list, next ? next.path : '')
+        if (next) {
+          await openFile(next.path, 1)
+        } else {
+          setDoc(null)
+          setSelected(null)
+          store.drop(LAST_DOC)
+        }
+      }, [activePath, openFile, rememberTabs])
 
       const openSelected = useCallback(async (shapeId, page) => {
         const current = docRef.current
@@ -1247,10 +1306,12 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 
       // Another panel instance (the floating window) starts empty: reopen the
       // drawing this profile last had open, so both windows show the same file.
+      const restoredRef = useRef(false)
       useEffect(() => {
-        if (doc) return
+        if (doc || restoredRef.current) return
+        restoredRef.current = true
         let last = ''
-        last = store.get(LAST_DOC)
+        last = store.get(TABS_ACTIVE, '') || store.get(LAST_DOC)
         if (last) {
           Promise.resolve(openFile(last, 1)).catch(() => {
             // The remembered file was moved or deleted: forget it instead of
@@ -2768,6 +2829,22 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               onClick: () => runOp({ action: 'normalize', path: doc.path, page: doc.page }),
             }, t('fixUnits')) : null,
             h(Btn, { onClick: () => setCreateOpen(true), disabled: !folder && !config?.defaultFolder }, t('newFile')))),
+        tabs.length
+          ? h('div', { className: 'dshv-docTabs' },
+              tabs.map((tab) => h('div', {
+                key: tab.path,
+                className: 'dshv-docTab' + (tab.path === activePath ? ' active' : ''),
+                title: tab.path,
+                onClick: () => switchTab(tab.path),
+              },
+                h('span', { className: 'dshv-docTabName' }, tab.name || tab.path.split(/[\\/]/).pop()),
+                h('button', {
+                  type: 'button',
+                  className: 'dshv-docTabX',
+                  title: t('tabClose'),
+                  onClick: (event) => { event.stopPropagation(); closeTab(tab.path) },
+                }, '\u00D7'))))
+          : null,
         h('div', { className: 'dshv-body' },
           h('div', { className: 'dshv-pane dshv-left', style: treeOpen ? undefined : { display: 'none' } },
             h('div', { className: 'dshv-section', 'data-tour': 'folder' },
@@ -3384,6 +3461,20 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-root{position:relative;--dshv-accent:var(--dsw-alias-link, #4176E6);
   --dshv-accent-soft:color-mix(in srgb, var(--dshv-accent) 12%, transparent);
   --dshv-accent-line:color-mix(in srgb, var(--dshv-accent) 35%, transparent)}
+.dshv-docTabs{display:flex;align-items:stretch;gap:2px;padding:0 8px;overflow-x:auto;flex:0 0 auto;
+  background:var(--dsw-alias-bg-layer-2);border-bottom:1px solid var(--dsw-alias-border-l1);
+  scrollbar-width:thin}
+.dshv-docTab{display:flex;align-items:center;gap:6px;max-width:220px;padding:7px 8px 6px 12px;
+  font-size:11.5px;color:var(--dsw-alias-label-secondary);cursor:pointer;white-space:nowrap;
+  border-bottom:2px solid transparent}
+.dshv-docTab:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1)}
+.dshv-docTab.active{color:var(--dsw-alias-label-primary);font-weight:600;background:var(--dsw-alias-bg-layer-1);
+  border-bottom-color:var(--dshv-accent)}
+.dshv-docTabName{overflow:hidden;text-overflow:ellipsis}
+.dshv-docTabX{width:16px;height:16px;flex:0 0 16px;display:flex;align-items:center;justify-content:center;
+  border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;font-size:12px;line-height:1;
+  cursor:pointer;padding:0;opacity:.6}
+.dshv-docTabX:hover{opacity:1;background:var(--dsw-alias-bg-layer-2)}
 .dshv-head{height:48px;padding:0 14px;gap:12px;background:var(--dsw-alias-bg-layer-1);
   border-bottom:1px solid var(--dsw-alias-border-l1)}
 .dshv-title{font-size:13px;font-weight:600;line-height:1.25}
