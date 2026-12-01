@@ -63,6 +63,7 @@ English · [简体中文](README.md)
 ## Five-minute tour
 
 > Illustrated walkthrough (Chinese): [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md).
+> Internals: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Release process: [docs/RELEASING.md](docs/RELEASING.md).
 
 The first time you open the panel, the empty canvas carries a four-step card; the **?**
 button in the header reopens it at any time ("Don't show again" only hides the card).

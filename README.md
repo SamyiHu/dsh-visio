@@ -52,6 +52,7 @@
 ## 五分钟上手
 
 > 图文版新手教程：[docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)（10 分钟，含真实面板截图与常见问题）。
+> 架构与不变量：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · 发布流程：[docs/RELEASING.md](docs/RELEASING.md)。
 
 第一次打开面板，空画布上会有一张四步指引卡；点标题栏的 **?** 可以随时重新打开（「不再显示」只关掉这张卡，不影响功能）。
 
