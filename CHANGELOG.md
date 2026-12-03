@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.24.12 — 2026-12-03
+
+### Fixed
+
+- **Screenshots on the market card were a version behind the UI**: the README still pointed at
+  captures of 1.24.2 (glyph toolbar, no fill controls). All four panel images were re-shot against
+  1.24.11 and their URLs carry a version suffix, so an image proxy cannot keep serving old bytes.
+  Documentation only — no code change.
 ## 1.24.11 — 2026-12-01
 
 ### Fixed
