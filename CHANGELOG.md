@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.24.13 — 2026-12-03
+
+### Fixed
+
+- **Reverts the image URL suffix from 1.24.12**: the `?v=` query made every screenshot URL fail
+  the DSH market's image gate (it only accepts URLs ending in an image extension), so the card
+  showed no pictures at all. The README points at the plain `docs/ui-*.png` URLs again, and the
+  screenshots are back to the files from before the re-shoot (the re-shoot had also written a
+  duplicate frame). Documentation only — no code change.
 ## 1.24.12 — 2026-12-03
 
 ### Fixed
