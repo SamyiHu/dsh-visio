@@ -53,6 +53,12 @@ jobs:
           mkdir -p dist
           git archive --format=zip --prefix=dsh-visio/ -o "dist/dsh-visio-${{ steps.version.outputs.value }}.zip" HEAD
 
+      - name: Pack the npm tarball
+        # The exact bytes `npm publish` uploads, attached to the release so the
+        # plugin can also be installed without a registry:
+        #   dsh plugin --profile desktop add <the .tgz url>
+        run: npm pack --pack-destination dist
+
       - name: Build release notes
         # Only this version's section: passing the whole CHANGELOG republished the
         # entire history in every release body.
@@ -64,6 +70,8 @@ jobs:
           tag_name: v${{ steps.version.outputs.value }}
           name: dsh-visio v${{ steps.version.outputs.value }}
           body_path: dist/notes.md
-          files: dist/*.zip
+          files: |
+            dist/*.zip
+            dist/*.tgz
           draft: false
           prerelease: false
