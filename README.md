@@ -18,11 +18,11 @@
 
 | 面板：图纸 + 属性检查器 | 多标签：两张图并排对比 |
 |---|---|
-| ![面板](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-panel.png) | ![多标签](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-tabs.png) |
+| ![面板](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-panel.png?v=2411) | ![多标签](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-tabs.png?v=2411) |
 
 | 浮动画布（右下悬浮球打开） | 首次打开：四步引导 |
 |---|---|
-| ![浮窗](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-float.png) | ![引导](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-empty.png) |
+| ![浮窗](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-float.png?v=2411) | ![引导](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-empty.png?v=2411) |
 
 ## 展示案例
 

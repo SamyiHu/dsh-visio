@@ -24,11 +24,11 @@ English · [简体中文](README.md)
 
 | Panel: drawing + inspector | Tabs: two drawings side by side |
 |---|---|
-| ![panel](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-panel.png) | ![tabs](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-tabs.png) |
+| ![panel](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-panel.png?v=2411) | ![tabs](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-tabs.png?v=2411) |
 
 | Floating canvas (right-hand orb) | First run: the four-step guide |
 |---|---|
-| ![float](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-float.png) | ![guide](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-empty.png) |
+| ![float](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-float.png?v=2411) | ![guide](https://raw.githubusercontent.com/SamyiHu/dsh-visio/master/docs/ui-empty.png?v=2411) |
 
 ## Showcase
 
