@@ -38,14 +38,13 @@ English · [简体中文](README.md)
 
 ## Features
 
-- **Live preview** – the panel renders the `.vsdx` page to SVG and repaints after every edit.
-- **Edit in place** – move / resize, text, fill, line, per-run text colour, shape data.
-- **Shape library** – 16 built-in kinds plus `.vssx` / `.vstx` stencil import; built-ins are real
-  ShapeSheet geometry, so the outline is identical when the file is opened in Visio.
-- **Connectors** – add, label, delete; connectors keep their own line colour, weight and arrow heads.
+- **Live preview** – renders the `.vsdx` page to SVG after every edit, including solid/gradient/hatch fills, shadows, and true rounded corners (`roundrect` / `terminator`).
+- **Edit in place** – move / resize / rotate, text, preset colour swatches, line styles, shape data; top-left canvas tool rail (`Select` / `Link` / `Line` / `Hand`), right-drag to pan, Ctrl+wheel to zoom.
+- **Shape library & identification** – 16 built-in vector shapes (real ShapeSheet geometry, identical in Visio) plus `.vssx` / `.vstx` stencil import; three-tab sidebar (`Shapes` / `Drawings` / `Pages`) with shape filtering, bidirectional hover highlight, and a `#IDs` canvas badge toggle.
+- **Smart connectors** – switch between right-angle and straight styles; re-gluing ends avoids crossing shapes (including the glued boxes themselves), aligns to rotated shape ports, keeps free endpoints orthogonal, and shows a live dashed preview when dragging segment handles.
 - **Relationship audit** – `validate` finds empty links, dangling ids, floating endpoints and
   zero-size shapes.
-- **Multi-page, zoom, pan, grid, undo/redo** and external-change detection.
+- **Multi-page, multi-tab, floating canvas, undo/redo** and external-change detection.
 - **Agent tools** – the same operations split into four domain tools; see [docs/TOOLS.md](https://github.com/SamyiHu/dsh-visio/blob/master/docs/TOOLS.md).
 
 ## Install
@@ -82,13 +81,9 @@ PNG export / snapshots / stencil previews additionally need Pillow for that inte
 The first time you open the panel, the empty canvas carries a four-step card; the **?** button in
 the header reopens it at any time.
 
-1. **Pick a folder** — the panel follows the workspace by default, so those `.vsdx` files are
-   already listed (use … to switch). It may only write inside folders you opened or followed.
-2. **Open or create** — open a file, or create a blank drawing. Saves write back in place and leave
-   a `<name>.bak-<timestamp>` beside it.
-3. **Edit on the canvas** — select a shape to change text, position and fill; drag the dots on a
-   shape edge to draw a connector; Space + drag pans, the wheel zooms, Ctrl+Z / Ctrl+D / Delete
-   behave as usual.
+1. **Pick a folder** — the panel follows the workspace by default, or type a path / click … to switch. It may only write inside folders you opened or followed.
+2. **Open or create** — open a `.vsdx` from the Drawings tab or click **New** in the header. Saves write back in place and leave a `<name>.bak-<timestamp>` beside it.
+3. **Edit on the canvas** — add shapes on the left (search or hover in the Shapes list to highlight on canvas, or toggle `#IDs` at the bottom), style text/colours/routing in the inspector, drag green edge dots to connect, right-drag to pan, Ctrl+wheel to zoom, and use Ctrl+Z / Ctrl+Y / Ctrl+D / Delete as usual.
 4. **Let the agent draw** — ask for "a login flow diagram"; the model calls the same `visio` tool.
    The **Agent** switch in the header takes that permission away at any time.
 

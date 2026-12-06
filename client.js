@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'dsh-visio'
     const POLL_MS = 2500
     // Bumped with every release: the footer shows it, so a stale bundle is obvious.
-    const CLIENT_BUILD = '1.24.13'
+    const CLIENT_BUILD = '1.24.14'
 
     // Preferences live in localStorage, which throws in private mode and when the
     // host disables storage. One guarded wrapper keeps every call site honest and
@@ -92,13 +92,13 @@ window.__ModuleLoader__.load({
       guideTitle: '四步画出第一张图',
       guideIntro: '跟着走一遍，后面就都是肌肉记忆了。',
       guideStep1: '选文件夹',
-      guideStep1Body: '面板默认跟随工作目录，左侧直接列出里面的 .vsdx；要换目录点「…」。',
-      guideStep2: '打开或新建',
-      guideStep2Body: '点一个文件打开，或「新建」一张空白图纸；保存写回原文件，并自动留 .bak 备份。',
-      guideStep3: '直接改图',
-      guideStep3Body: '点选形状改文字、位置、填充；拖图形边上的圆点拉出连线；空格拖动平移，滚轮缩放。',
-      guideStep4: '让 Agent 画',
-      guideStep4Body: '直接说“画一张登录流程图”，模型会调 visio_view / visio_draw / visio_connect / visio_export 里的动作；顶部 Agent 开关可随时关掉。',
+      guideStep1Body: '默认跟随 Agent 所在工作目录；也可直接输入路径或点「…」手动切换文件夹。',
+      guideStep2: '打开或新建图纸',
+      guideStep2Body: '在「图纸文件」标签页点开现有 .vsdx，或点右上角「新建」创建空白图纸；每次保存自动留 .bak 备份。',
+      guideStep3: '画布绘制与连线',
+      guideStep3Body: '左侧添加形状，右侧调整文字、配色与直角/直线样式；拖图形绿点拉出连线；画布左上角切换工具，右键拖动平移，Ctrl+滚轮缩放。',
+      guideStep4: '让 Agent 帮你画',
+      guideStep4Body: '直接说“画一张登录流程图”，模型会调 visio_* 工具读写图纸并实时刷新预览；顶部开关可随时停用。',
       guideDismiss: '不再显示',
       guideClose: '知道了',
       tourStart: '开始引导',
@@ -107,7 +107,7 @@ window.__ModuleLoader__.load({
       tourDone: '完成',
       tourSkip: '跳过引导',
       tourProgress: '第 {n} 步 / 共 4 步',
-      guideShortcuts: 'Ctrl+Z 撤销 · Ctrl+Y 重做 · Ctrl+D 复制形状 · Delete 删除 · 空格+拖动 平移',
+      guideShortcuts: 'Ctrl+Z 撤销 · Ctrl+Y 重做 · Ctrl+D 复制 · Del 删除 · 右键拖动 平移 · Ctrl+滚轮 缩放',
       emptyFolder: '（未选择文件夹）',
       page: '页',
       shape: '形状',
@@ -136,6 +136,9 @@ window.__ModuleLoader__.load({
       connectHint: '从图形边上的圆点拖到另一个图形即可连线',
       occlusion: '遮挡',
       route: '走线',
+      connStyle: '连线样式',
+      routeOrtho: '直角折线',
+      routeStraight: '直线斜线',
       routeHint: '拖动线上的蓝色手柄：横线上下移、竖线左右移，端点不动',
       route_up: '上方',
       route_down: '下方',
@@ -272,6 +275,9 @@ window.__ModuleLoader__.load({
       dockLink: '连线',
       dockPan: '移动',
       dockGrid: '网格',
+      dockIds: '#编号',
+      idsToggle: '在画布上显示/隐藏形状编号',
+      filterShapes: '筛选 #ID 或文字…',
       toggleTree: '显示/隐藏左侧列表',
       toggleInspector: '显示/隐藏右侧属性',
       floatTip: '打开浮动画布窗口（可拖动、可改大小）',
@@ -287,6 +293,10 @@ window.__ModuleLoader__.load({
       localOnly: '本地处理',
       noVisioNeeded: '无需安装 Visio',
       close: '关闭',
+      moreActions: '更多操作',
+      selectTool: '选择工具 (Esc)',
+      dockSelect: '选择',
+      dockLine: '直线',
     }
 
     const en = {
@@ -321,13 +331,13 @@ window.__ModuleLoader__.load({
       guideTitle: 'Four steps to your first drawing',
       guideIntro: 'Walk through it once; the rest is muscle memory.',
       guideStep1: 'Pick a folder',
-      guideStep1Body: 'The panel follows the workspace, so its .vsdx files are already listed; use … to switch folders.',
+      guideStep1Body: 'Follows the agent workspace by default. Type a path or click … to switch folders manually.',
       guideStep2: 'Open or create',
-      guideStep2Body: 'Open a file, or create a blank drawing. Saves write back in place and keep a bounded .bak history.',
-      guideStep3: 'Edit on the canvas',
-      guideStep3Body: 'Select a shape to change its text, position and fill; drag the dots on a shape edge to draw a connector; hold Space to pan, scroll to zoom.',
+      guideStep2Body: 'Open a .vsdx in the Drawings tab or click New in the header. Every save keeps an automatic .bak backup.',
+      guideStep3: 'Draw & connect',
+      guideStep3Body: 'Add shapes on the left and style text, colors, or right-angle/straight lines on the right; drag green edge dots to connect; right-drag to pan, Ctrl+wheel to zoom.',
       guideStep4: 'Let the agent draw',
-      guideStep4Body: 'Ask for "a login flow diagram" — the model picks a visio_view / visio_draw / visio_connect / visio_export action. The Agent switch in the header turns that off.',
+      guideStep4Body: 'Ask for "a login flow diagram" — the model uses visio_* tools and updates this preview live. Toggle the header switch anytime.',
       guideDismiss: "Don't show again",
       guideClose: 'Got it',
       tourStart: 'Start the tour',
@@ -336,7 +346,7 @@ window.__ModuleLoader__.load({
       tourDone: 'Done',
       tourSkip: 'Skip the tour',
       tourProgress: 'Step {n} of 4',
-      guideShortcuts: 'Ctrl+Z undo · Ctrl+Y redo · Ctrl+D duplicate · Delete delete · Space+drag pan',
+      guideShortcuts: 'Ctrl+Z undo · Ctrl+Y redo · Ctrl+D duplicate · Del delete · Right-drag pan · Ctrl+wheel zoom',
       emptyFolder: '(no folder selected)',
       page: 'Page',
       shape: 'Shape',
@@ -365,6 +375,9 @@ window.__ModuleLoader__.load({
       connectHint: 'Drag from a dot on a shape edge to another shape to connect',
       occlusion: 'Occlusion',
       route: 'Routing',
+      connStyle: 'Connector style',
+      routeOrtho: 'Right-angle',
+      routeStraight: 'Straight',
       routeHint: 'Drag the blue handles: a horizontal run moves up/down, a vertical one moves sideways; the ends stay put',
       route_up: 'Over',
       route_down: 'Under',
@@ -501,6 +514,9 @@ window.__ModuleLoader__.load({
       dockLink: 'Link',
       dockPan: 'Pan',
       dockGrid: 'Grid',
+      dockIds: '#IDs',
+      idsToggle: 'Show or hide shape IDs on canvas',
+      filterShapes: 'Filter #ID or text…',
       toggleTree: 'Show or hide the file/shape list',
       toggleInspector: 'Show or hide the inspector',
       floatTip: 'Open the floating Visio canvas (drag and resize)',
@@ -516,6 +532,10 @@ window.__ModuleLoader__.load({
       localOnly: 'Runs locally',
       noVisioNeeded: 'No Visio needed',
       close: 'Close',
+      moreActions: 'More actions',
+      selectTool: 'Select tool (Esc)',
+      dockSelect: 'Select',
+      dockLine: 'Line',
     }
 
     /* -------------------------------------------------------------- helpers */
@@ -567,7 +587,12 @@ window.__ModuleLoader__.load({
 
     function shapeTitle(shape, t) {
       const text = (shape.text || '').replace(/\s+/g, ' ').trim()
-      return text || t('unnamed')
+      if (text) return text
+      if (shape.connector && Array.isArray(shape.connects) && shape.connects.length) {
+        const tos = shape.connects.map((c) => '#' + c.to)
+        return tos.length >= 2 ? `${tos[0]} → ${tos[1]}` : `→ ${tos[0]}`
+      }
+      return t('unnamed')
     }
 
     const SIZES = [
@@ -589,11 +614,9 @@ window.__ModuleLoader__.load({
   background-attachment:local}
 .dshv-canvasWrap::-webkit-scrollbar{width:12px;height:12px}
 .dshv-canvasWrap::-webkit-scrollbar-thumb{background:var(--dsw-alias-border-l2);border-radius:6px;border:3px solid transparent;background-clip:content-box}
-.dshv-canvasInner{display:flex;align-items:flex-start;justify-content:center;
+.dshv-canvasInner{display:flex;align-items:center;justify-content:center;
   width:max-content;height:max-content;min-width:100%;min-height:100%;
-  /* bottom room for the floating zoom bar: without it the bar sits on the page
-     edge and can cover a connector handle near the bottom */
-  padding:24px 24px 76px;box-sizing:border-box}
+  padding:20px;box-sizing:border-box}
 .dshv-page svg{overflow:visible}
 /* One continuous grid over the whole scrollable workspace.  It is inside the
    scrolling content (so it pans with the shapes) and behind the page (so it
@@ -629,8 +652,8 @@ window.__ModuleLoader__.load({
 .dshv-hint{font-size:11px;color:var(--dsw-alias-label-secondary);line-height:1.5}
 
 /* ---- tabs + list */
-.dshv-tabs{gap:2px;padding:6px 8px 0;border-bottom:1px solid var(--dsw-alias-border-l1)}
-.dshv-tab{height:26px;padding:0 10px;border-radius:6px 6px 0 0;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.dshv-tabs{gap:2px;padding:6px 6px 0;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.dshv-tab{height:26px;padding:0 6px;border-radius:6px 6px 0 0;font-size:11.5px;color:var(--dsw-alias-label-secondary)}
 .dshv-tab.active{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l1);border-bottom-color:transparent}
 .dshv-file{padding:6px 10px;border-radius:6px;margin:2px 6px;cursor:pointer}
 .dshv-file:hover{background:var(--dsw-alias-bg-layer-2)}
@@ -734,6 +757,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
 .dshv-status{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:5px 14px;border-top:1px solid var(--dsw-alias-border-l1);
   font-size:11px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-base);min-height:28px}
+.dshv-root > .dshv-status{padding-right:84px}
+.dshv-floatBody > .dshv-root > .dshv-status{padding-right:14px}
 .dshv-status .err{color:var(--dsw-alias-state-error-primary)}
 .dshv-status .dshv-statusText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dshv-status .dshv-ver{font-size:10.5px;color:var(--dsw-alias-label-secondary);opacity:.75}
@@ -741,9 +766,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-spinner{width:11px;height:11px;border-radius:50%;border:2px solid var(--dsw-alias-border-l2);border-top-color:var(--dshv-accent);
   animation:dshv-spin .8s linear infinite;display:inline-block}
 @keyframes dshv-spin{to{transform:rotate(360deg)}}
-.dshv-overlayDialog{position:absolute;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:20}
-.dshv-dialog{width:420px;max-width:calc(100% - 40px);background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);
-  border-radius:10px;box-shadow:0 12px 36px rgba(0,0,0,.3);padding:16px 18px}
+.dshv-overlayDialog{position:absolute;inset:0;background:rgba(9,11,16,.42);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:20}
+.dshv-dialog{width:420px;max-width:calc(100% - 40px);background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);
+  border-radius:12px;box-shadow:0 20px 48px rgba(15,23,42,.22),0 4px 12px rgba(15,23,42,.08);padding:18px 20px}
 .dshv-dialog h3{margin:0 0 12px;font-size:14px}
 .dshv-dialog .dshv-field label{flex-basis:76px}
 .dshv-dialogActions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
@@ -802,6 +827,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         }))
     }
 
+    const COLOR_PRESETS = ['#FFFFFF', '#EAF2FF', '#E8F8F0', '#FFF4E5', '#FDECEC', '#F3EEFF', '#2F6FBF', '#404040']
+
     function ColorField({ label, value, onCommit }) {
       const hex = /^#[0-9a-fA-F]{6}$/.test(String(value ?? '')) ? String(value) : '#FFFFFF'
       const [draft, setDraft] = useState(hex)
@@ -814,18 +841,28 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       }
       useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
       const pickerHex = /^#[0-9a-fA-F]{6}$/.test(draft) ? draft : hex
-      return h(Field, { label },
-        h('input', { className: 'dshv-swatch', type: 'color', value: pickerHex, onChange: (e) => change(e.target.value) }),
-        h('input', {
-          className: 'dshv-input',
-          value: draft,
-          onChange: (e) => {
-            const next = e.target.value
-            setDraft(next)
-            if (/^#[0-9a-fA-F]{6}$/.test(next)) change(next)
-          },
-          onBlur: () => { if (!/^#[0-9a-fA-F]{6}$/.test(draft)) setDraft(hex) },
-        }))
+      return h('div', { className: 'dshv-colorGroup' },
+        h(Field, { label },
+          h('input', { className: 'dshv-swatch', type: 'color', value: pickerHex, onChange: (e) => change(e.target.value) }),
+          h('input', {
+            className: 'dshv-input',
+            value: draft,
+            onChange: (e) => {
+              const next = e.target.value
+              setDraft(next)
+              if (/^#[0-9a-fA-F]{6}$/.test(next)) change(next)
+            },
+            onBlur: () => { if (!/^#[0-9a-fA-F]{6}$/.test(draft)) setDraft(hex) },
+          })),
+        h('div', { className: 'dshv-swatches' },
+          COLOR_PRESETS.map((preset) => h('button', {
+            key: preset,
+            type: 'button',
+            title: preset,
+            className: 'dshv-swatchDot' + (hex.toUpperCase() === preset ? ' on' : ''),
+            style: { backgroundColor: preset },
+            onClick: () => { setDraft(preset); onCommit(preset) },
+          }))))
     }
 
     function Icon(props) {
@@ -843,8 +880,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       },
       h('rect', { x: 3.2, y: 3.2, width: 7.6, height: 5.6, rx: 1.2 }),
       h('rect', { x: 13.2, y: 15.2, width: 7.6, height: 5.6, rx: 1.2 }),
-      h('path', { d: 'M6.8 8.9v4.1h10.4v2.2' }),
-      h('path', { d: 'M17.2 13.2l1.9 2 1.9-2' }))
+      h('path', { d: 'M7 8.8v3.8h10v2.6' }),
+      h('path', { d: 'M15.1 13.3L17 15.2l1.9-1.9' }))
     }
 
     function VisioIcon({ size }) {
@@ -853,7 +890,36 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 
   /* ----------------------------------------------------------------- panel */
 
-    function withSelection(svg, shape, pageHeight) {
+    function withSelection(svg, shape, pageHeight, opts) {
+      let extra = ''
+      if (svg && opts && opts.showIds && Array.isArray(opts.shapes)) {
+        for (const s of opts.shapes) {
+          if (!s || !s.bbox) continue
+          let bx, by
+          if ((s.connector || s.line) && s.points && s.points.length >= 2) {
+            const mid = s.points[Math.floor(s.points.length / 2)]
+            const prev = s.points[Math.floor(s.points.length / 2) - 1]
+            bx = (mid[0] + prev[0]) / 2
+            by = pageHeight - (mid[1] + prev[1]) / 2
+          } else {
+            bx = s.bbox.x + 0.04
+            by = pageHeight - s.bbox.y - s.bbox.h + 0.04
+          }
+          const tag = '#' + s.id
+          const pw = Math.max(0.28, 0.10 + tag.length * 0.08)
+          extra += '<g pointer-events="none">'
+            + '<rect x="' + bx.toFixed(4) + '" y="' + by.toFixed(4) + '" width="' + pw.toFixed(4) + '" height="0.21" rx="0.06"'
+            + ' fill="#1E293B" fill-opacity="0.86" stroke="#FFFFFF" stroke-width="0.015"/>'
+            + '<text x="' + (bx + pw / 2).toFixed(4) + '" y="' + (by + 0.145).toFixed(4) + '"'
+            + ' font-size="0.125" font-weight="600" font-family="ui-monospace,Consolas,monospace"'
+            + ' fill="#FFFFFF" text-anchor="middle">' + tag + '</text></g>'
+        }
+      }
+      const appendOverlay = (baseSvg, snippet) => {
+        const idx = baseSvg.lastIndexOf('</svg>')
+        return idx < 0 ? baseSvg : baseSvg.slice(0, idx) + snippet + baseSvg.slice(idx)
+      }
+      const inject = (snippet) => appendOverlay(svg, snippet + extra)
       // A line is a 1-D shape: it gets two end dots and nothing else.  Drawing the
       // usual dashed box plus eight scale handles around it was the giveaway that a
       // line was being treated as a rectangle with a diagonal inside.
@@ -875,9 +941,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         // a short tick at the middle so a selected line is obvious
         handles += '<circle cx="' + ((ax + bx) / 2) + '" cy="' + (pageHeight - (ay + by) / 2) + '" r="0.05"'
           + ' fill="#2F6FBF" fill-opacity="0.6" pointer-events="none"/>'
-        const cut = svg.lastIndexOf('</svg>')
-        if (cut < 0) return svg
-        return svg.slice(0, cut) + handles + svg.slice(cut)
+        return inject(handles)
       }
       // Connector bounding boxes span their endpoints; a box around them would
       // cover half the page.  They get a stroke highlight instead (see CSS).
@@ -918,27 +982,25 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           const [ax, ay] = pts[i]
           const [bx, by] = pts[i + 1]
           const run = Math.hypot(bx - ax, by - ay)
-          // Three handles on a short run leave no room to grab the line itself:
-          // the two red ends plus this blue dot cover the whole band, so any
-          // drag on the line silently became a segment adjustment.  Only draw
-          // the dot when there is a real stretch of line left to grab; segment
-          // adjustment stays available on long runs and via the inspector.
-          if (run < 0.5) continue
+          const interior = i > 0 && i < pts.length - 2
+          // Interior segments have no red end handles, so every movable interior run
+          // gets a handle down to 0.10in; end runs only hide below 0.32in to stay clear
+          // of the red endpoint dot.
+          if (run < (interior ? 0.10 : 0.32)) continue
           const mx = (ax + bx) / 2
           const my = (ay + by) / 2
           const vertical = Math.abs(bx - ax) < Math.abs(by - ay)
+          const radius = run < 0.35 ? '0.085' : '0.105'
           handles += '<g data-route-handle="' + shape.id + '" data-seg="' + i + '"'
             + ' data-axis="' + (vertical ? 'x' : 'y') + '" style="cursor:' + (vertical ? 'ew-resize' : 'ns-resize') + '">'
-            + '<circle cx="' + mx + '" cy="' + (pageHeight - my) + '" r="0.105"'
+            + '<circle cx="' + mx + '" cy="' + (pageHeight - my) + '" r="' + radius + '"'
             + ' fill="#2F6FBF" fill-opacity="0.9" stroke="#FFFFFF" stroke-width="2"'
             + ' vector-effect="non-scaling-stroke"/></g>'
         }
         // must go *inside* the svg element, otherwise the browser never renders it
-        const close = svg.lastIndexOf('</svg>')
-        if (close < 0) return svg
-        return svg.slice(0, close) + handles + svg.slice(close)
+        return inject(handles)
       }
-      if (!svg || !shape || !shape.bbox || shape.connector) return svg
+      if (!svg || !shape || !shape.bbox || shape.connector) return extra ? appendOverlay(svg, extra) : svg
       const box = shape.bbox
       const rect = '<rect x="' + box.x + '" y="' + (pageHeight - box.y - box.h).toFixed(4)
         + '" width="' + box.w + '" height="' + box.h
@@ -998,9 +1060,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const gcx = box.x + box.w / 2
       const gcy = pageHeight - (box.y + box.h / 2)
       const open = ang ? '<g transform="rotate(' + (-ang).toFixed(4) + ' ' + gcx.toFixed(4) + ' ' + gcy.toFixed(4) + ')">' : '<g>'
-      const cut = svg.lastIndexOf('</svg>')
-      if (cut < 0) return svg
-      return svg.slice(0, cut) + open + rect + guides + handles + '</g>' + svg.slice(cut)
+      return inject(open + rect + guides + handles + '</g>')
     }
 
     const LAST_DOC = 'dshv:lastDoc'
@@ -1118,9 +1178,14 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         store.set(FOLLOW_KEY, next ? '1' : '0')
       }, [])
       const dismissGuide = () => { store.set(GUIDE_KEY, 'done'); setGuideSeen(true) }
-      const startTour = () => { setGuideOpen(false); setTourStep(0) }
+      const goTourStep = (nextStep) => {
+        if (nextStep === 0 || nextStep === 1) setTreeOpen(true)
+        if (nextStep === 1) setTab('files')
+        setTourStep(nextStep)
+      }
+      const startTour = () => { setGuideOpen(false); goTourStep(0) }
       const finishTour = () => { store.set(GUIDE_KEY, 'done'); setGuideSeen(true); setTourStep(-1) }
-      const tourNext = () => { if (tourStep >= TOUR_STEPS.length - 1) finishTour(); else setTourStep(tourStep + 1) }
+      const tourNext = () => { if (tourStep >= TOUR_STEPS.length - 1) finishTour(); else goTourStep(tourStep + 1) }
 
       // Spotlight geometry: the target is measured against the panel root, so the
       // hole and the tooltip stay glued to it when the sidebar is resized.
@@ -1134,7 +1199,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           const base = root.getBoundingClientRect()
           setTourBox({
             left: box.left - base.left, top: box.top - base.top,
-            width: box.width, height: box.height, panelHeight: base.height,
+            width: box.width, height: box.height,
+            panelWidth: base.width, panelHeight: base.height,
           })
         }
         measure()
@@ -1153,6 +1219,93 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const [zoom, setZoom] = useState(null)
       const [tool, setTool] = useState('select')
       const [linkFrom, setLinkFrom] = useState(null)
+      const [moreOpen, setMoreOpen] = useState(false)
+      const [hoveredId, setHoveredId] = useState(null)
+      const [showIds, setShowIds] = useState(false)
+      const [shapeFilter, setShapeFilter] = useState('')
+      useEffect(() => {
+        if (!moreOpen) return undefined
+        const close = (e) => {
+          if (e.target instanceof Element && e.target.closest('.dshv-moreWrap')) return
+          setMoreOpen(false)
+        }
+        window.addEventListener('pointerdown', close)
+        return () => window.removeEventListener('pointerdown', close)
+      }, [moreOpen])
+      useEffect(() => {
+        const page = pageRef.current
+        const svgEl = page && page.querySelector ? page.querySelector('svg') : null
+        if (!svgEl) return
+        const prev = svgEl.querySelector('#dshv-hover-badge')
+        if (prev) prev.remove()
+        if (!hoveredId || !doc) return
+        const item = (doc.shapes || []).find((s) => s.id === hoveredId)
+        if (!item || !item.bbox) return
+        const H = doc.pageSize ? doc.pageSize.h : 0
+        const ns = 'http://www.w3.org/2000/svg'
+        const g = document.createElementNS(ns, 'g')
+        g.setAttribute('id', 'dshv-hover-badge')
+        g.setAttribute('pointer-events', 'none')
+        let bx, by
+        if ((item.connector || item.line) && item.points && item.points.length >= 2) {
+          const pl = document.createElementNS(ns, 'polyline')
+          pl.setAttribute('points', item.points.map((pt) => `${pt[0].toFixed(4)},${(H - pt[1]).toFixed(4)}`).join(' '))
+          pl.setAttribute('fill', 'none')
+          pl.setAttribute('stroke', '#4176E6')
+          pl.setAttribute('stroke-width', '5')
+          pl.setAttribute('stroke-opacity', '0.28')
+          pl.setAttribute('vector-effect', 'non-scaling-stroke')
+          g.appendChild(pl)
+          const idx = Math.floor(item.points.length / 2)
+          const a = item.points[idx - 1], b = item.points[idx]
+          bx = (a[0] + b[0]) / 2
+          by = H - (a[1] + b[1]) / 2 - 0.12
+        } else {
+          const bb = item.bbox
+          const ang = Number(item.angle) || 0
+          const boxG = document.createElementNS(ns, 'g')
+          if (ang) {
+            const cx = bb.x + bb.w / 2, cy = H - (bb.y + bb.h / 2)
+            boxG.setAttribute('transform', `rotate(${(-ang).toFixed(4)} ${cx.toFixed(4)} ${cy.toFixed(4)})`)
+          }
+          const r = document.createElementNS(ns, 'rect')
+          r.setAttribute('x', (bb.x - 0.04).toFixed(4))
+          r.setAttribute('y', (H - bb.y - bb.h - 0.04).toFixed(4))
+          r.setAttribute('width', (bb.w + 0.08).toFixed(4))
+          r.setAttribute('height', (bb.h + 0.08).toFixed(4))
+          r.setAttribute('rx', '0.06')
+          r.setAttribute('fill', '#4176E6')
+          r.setAttribute('fill-opacity', '0.08')
+          r.setAttribute('stroke', '#4176E6')
+          r.setAttribute('stroke-width', '2')
+          r.setAttribute('vector-effect', 'non-scaling-stroke')
+          boxG.appendChild(r)
+          g.appendChild(boxG)
+          bx = bb.x
+          by = H - bb.y - bb.h - 0.26
+        }
+        const tag = '#' + item.id
+        const pw = Math.max(0.32, 0.12 + tag.length * 0.085)
+        const pill = document.createElementNS(ns, 'rect')
+        pill.setAttribute('x', bx.toFixed(4))
+        pill.setAttribute('y', by.toFixed(4))
+        pill.setAttribute('width', pw.toFixed(4))
+        pill.setAttribute('height', '0.22')
+        pill.setAttribute('rx', '0.07')
+        pill.setAttribute('fill', '#4176E6')
+        const txt = document.createElementNS(ns, 'text')
+        txt.setAttribute('x', (bx + pw / 2).toFixed(4))
+        txt.setAttribute('y', (by + 0.15).toFixed(4))
+        txt.setAttribute('font-size', '0.13')
+        txt.setAttribute('font-weight', '600')
+        txt.setAttribute('font-family', 'ui-monospace,Consolas,monospace')
+        txt.setAttribute('fill', '#FFFFFF')
+        txt.setAttribute('text-anchor', 'middle')
+        txt.textContent = tag
+        g.appendChild(pill)
+        g.appendChild(txt)
+        svgEl.appendChild(g)
+      }, [hoveredId, doc])
       const toolRef = useRef('select')
       toolRef.current = tool
       const pageRef = useRef(null)
@@ -1454,10 +1607,17 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         }
       }, [activePath, openFile, closeTab])
 
-      const openSelected = useCallback(async (shapeId, page) => {
+      const openSelected = useCallback(async (shapeId, page, options = {}) => {
         const current = docRef.current
         if (!current) return
         setSelected(shapeId)
+        if (options.scrollIntoView) {
+          const svgEl = pageRef.current && pageRef.current.querySelector ? pageRef.current.querySelector('svg') : null
+          const node = svgEl && svgEl.querySelector(`[data-shape-id="${shapeId}"]`)
+          if (node && typeof node.scrollIntoView === 'function') {
+            node.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
+          }
+        }
         const state = await runOp({ action: 'render', path: current.path, page: page ?? current.page, selected: shapeId }, { quiet: true })
         if (state) setDoc(state)
       }, [runOp])
@@ -2126,6 +2286,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         const id = node ? node.getAttribute('data-shape-id') : null
         if (id === hoverRef.current) return
         hoverRef.current = id
+        setHoveredId(id)
         const old = svgEl.querySelector('#dshv-ports')
         if (old) old.remove()
         const item = id ? (current.shapes || []).find((s) => s.id === id) : null
@@ -2158,6 +2319,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const onCanvasPointerLeave = (event) => {
         const svgEl = event.currentTarget.querySelector('svg')
         hoverRef.current = null
+        setHoveredId(null)
         const g = svgEl && svgEl.querySelector('#dshv-ports')
         if (g) g.remove()
       }
@@ -2672,8 +2834,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           })
           return
         }
-        const band = event.target instanceof Element ? event.target.closest('[data-route-band]') : null
-        const dot = band ? null : (event.target instanceof Element ? event.target.closest('[data-route-handle]') : null)
+        const dot = event.target instanceof Element ? event.target.closest('[data-route-handle]') : null
+        const band = dot ? null : (event.target instanceof Element ? event.target.closest('[data-route-band]') : null)
         // Grabbing the line BODY translates the whole connector; only the blue dot
         // adjusts a single run.  Previously both fell into the same handler, so a
         // plain click-and-drag on an existing line silently bent it into a jog.
@@ -2787,6 +2949,41 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               guideLine(svgEl, 'dshv-conn-snap', 0, H - value, current.pageSize.w, H - value, '#2F6FBF')
             }
           }
+          const drawSegPreview = (delta) => {
+            if (!pts0.length) return
+            let el = svgEl.querySelector('#dshv-seg-preview')
+            if (!el) {
+              el = document.createElementNS('http://www.w3.org/2000/svg', 'polyline')
+              el.setAttribute('id', 'dshv-seg-preview')
+              el.setAttribute('fill', 'none')
+              el.setAttribute('stroke', '#2F6FBF')
+              el.setAttribute('stroke-width', '2')
+              el.setAttribute('stroke-dasharray', '4 3')
+              el.setAttribute('vector-effect', 'non-scaling-stroke')
+              el.setAttribute('pointer-events', 'none')
+              svgEl.appendChild(el)
+            }
+            const shiftPt = (pt) => (vertical ? [pt[0] + delta, pt[1]] : [pt[0], pt[1] + delta])
+            let nextPts
+            if (pts0.length === 2) {
+              const [ax, ay] = pts0[0], [bx, by] = pts0[1]
+              const horiz = Math.abs(by - ay) <= Math.abs(bx - ax)
+              if (horiz) {
+                const m1 = ax + (bx - ax) / 3, m2 = ax + (bx - ax) * (2 / 3)
+                nextPts = [[ax, ay], [m1, ay], [m1, ay + delta], [m2, ay + delta], [m2, ay], [bx, by]]
+              } else {
+                const m1 = ay + (by - ay) / 3, m2 = ay + (by - ay) * (2 / 3)
+                nextPts = [[ax, ay], [ax, m1], [ax + delta, m1], [ax + delta, m2], [ax, m2], [bx, by]]
+              }
+            } else if (segIndex === 0) {
+              nextPts = [pts0[0], shiftPt(pts0[0]), shiftPt(pts0[1]), ...pts0.slice(2)]
+            } else if (segIndex === pts0.length - 2) {
+              nextPts = [...pts0.slice(0, segIndex), shiftPt(pts0[segIndex]), shiftPt(pts0[segIndex + 1]), pts0[pts0.length - 1]]
+            } else {
+              nextPts = [...pts0.slice(0, segIndex), shiftPt(pts0[segIndex]), shiftPt(pts0[segIndex + 1]), ...pts0.slice(segIndex + 2)]
+            }
+            el.setAttribute('points', nextPts.map((pt) => `${pt[0].toFixed(4)},${(H - pt[1]).toFixed(4)}`).join(' '))
+          }
           const move = (e) => {
             const dx = (e.clientX - start.x) / scale
             const dy = (e.clientY - start.y) / scale
@@ -2794,6 +2991,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             const magnet = !e.shiftKey
             const value = snapRun(raw, magnet)
             drawSnap(magnet ? snapped : null)
+            drawSegPreview(value)
             const tip = tipRef.current
             if (!tip || !tip.parentElement) return
             const host = tip.parentElement.getBoundingClientRect()
@@ -2810,6 +3008,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           listenDrag(move, () => {
             if (tipRef.current) tipRef.current.style.display = 'none'
             hideGuide(svgEl, 'dshv-conn-snap')
+            const pv = svgEl.querySelector('#dshv-seg-preview')
+            if (pv) pv.remove()
           }, (e) => {
             const dx = (e.clientX - start.x) / scale
             const dy = (e.clientY - start.y) / scale
@@ -2937,10 +3137,10 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         h('style', null, CSS_REFRESH),
         h('div', { className: 'dshv-head' },
           h('div', { className: 'dshv-headText' },
-            h('div', { className: 'dshv-title' }, doc ? doc.name : t('title')),
+            h('div', { className: 'dshv-title', title: doc ? doc.path : undefined }, doc ? doc.name : t('title')),
             h('div', { className: 'dshv-sub' },
               doc
-                ? `${doc.path} · ${t('pageOf', { page: doc.page, total: doc.pageCount })} · ${t('shapesCount', { count: doc.shapes.length })}`
+                ? `${t('pageOf', { page: doc.page, total: doc.pageCount })} · ${t('shapesCount', { count: doc.shapes.length })}`
                 : t('subtitle'))),
           h('div', { className: 'dshv-actions' },
             h('button', { type: 'button',
@@ -2984,19 +3184,23 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             }, String.fromCharCode(8631)),
             h('span', { className: 'dshv-sep' }),
             doc ? h(Btn, { variant: 'ghost', onClick: exportPng, title: t('exportPng'), disabled: busy }, t('export')) : null,
-            h(Btn, {
-              variant: 'ghost',
-              onClick: () => loadFolder(folder || folderDraft),
-              title: t('refresh'),
-              disabled: !folder,
-            }, t('refresh')),
-            doc ? h(Btn, { variant: 'ghost', onClick: audit, title: t('validate') }, t('validate')) : null,
-            doc ? h(Btn, {
-              variant: 'ghost',
-              title: t('fixUnitsTip'),
-              onClick: () => runOp({ action: 'normalize', path: doc.path, page: doc.page }),
-            }, t('fixUnits')) : null,
-            h(Btn, { onClick: () => setCreateOpen(true), disabled: !folder && !config?.defaultFolder }, t('newFile')))),
+            h('div', { className: 'dshv-moreWrap' },
+              h('button', {
+                type: 'button',
+                className: `dshv-toggle${moreOpen ? ' on' : ''}`,
+                title: t('moreActions'),
+                onClick: () => setMoreOpen((v) => !v),
+              }, '⋯'),
+              moreOpen
+                ? h('div', { className: 'dshv-moreMenu' },
+                    h('button', { type: 'button', className: 'dshv-moreItem', disabled: !folder,
+                      onClick: () => { setMoreOpen(false); loadFolder(folder || folderDraft) } }, t('refresh')),
+                    doc ? h('button', { type: 'button', className: 'dshv-moreItem',
+                      onClick: () => { setMoreOpen(false); audit() } }, t('validate')) : null,
+                    doc ? h('button', { type: 'button', className: 'dshv-moreItem', title: t('fixUnitsTip'),
+                      onClick: () => { setMoreOpen(false); runOp({ action: 'normalize', path: doc.path, page: doc.page }) } }, t('fixUnits')) : null)
+                : null),
+            h(Btn, { variant: doc ? undefined : 'primary', onClick: () => setCreateOpen(true), disabled: !folder && !config?.defaultFolder }, t('newFile')))),
         tabs.length
           ? h('div', { className: 'dshv-docTabs' },
               tabs.map((tab) => h('div', {
@@ -3035,8 +3239,12 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                 h(Btn, { small: true, onClick: chooseFolder, title: t('chooseFolder') }, '…'),
                 h(Btn, { small: true, onClick: () => openFolderManually(folderDraft), disabled: filesBusy }, t('openFile')))),
             h('div', { className: 'dshv-tabs' },
-              h('button', { type: 'button', className: `dshv-tab${tab === 'shapes' ? ' active' : ''}`, onClick: () => setTab('shapes') }, t('shapes')),
-              h('button', { type: 'button', className: `dshv-tab${tab === 'pages' ? ' active' : ''}`, onClick: () => setTab('pages') }, `${t('pages')}${doc && Array.isArray(doc.pages) ? ` (${doc.pages.length})` : ''}`)),
+              h('button', { type: 'button', className: `dshv-tab${tab === 'shapes' ? ' active' : ''}`, onClick: () => setTab('shapes') },
+                `${t('shapes')}${doc ? ` (${doc.shapes.length})` : ''}`),
+              h('button', { type: 'button', className: `dshv-tab${tab === 'files' ? ' active' : ''}`, onClick: () => setTab('files') },
+                `${t('files')}${files.length ? ` (${files.length})` : ''}`),
+              h('button', { type: 'button', className: `dshv-tab${tab === 'pages' ? ' active' : ''}`, onClick: () => setTab('pages') },
+                `${t('pages')}${doc && Array.isArray(doc.pages) ? ` (${doc.pages.length})` : ''}`)),
             tab === 'pages'
               ? h('div', { className: 'dshv-files', 'data-tour': 'files' },
                   doc && Array.isArray(doc.pages) && doc.pages.length
@@ -3048,36 +3256,62 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                       h('div', { className: 'dshv-fileName' }, `${page.index}. ${page.name || t('page')}`),
                       h('div', { className: 'dshv-fileMeta' }, `${fmtInches(page.width)}×${fmtInches(page.height)}`)))
                     : h('div', { className: 'dshv-hint', style: { padding: 12 } }, t('noDocBody')))
-              : h('div', { className: 'dshv-shapeList', 'data-tour': 'files' },
-                  doc
-                    ? (doc.shapes.length
-                        ? doc.shapes.map((item) => h('div', {
-                            key: item.id,
-                            className: `dshv-shapeRow${item.id === selected ? ' active' : ''}`,
-                            onClick: () => openSelected(item.id),
-                            title: `${shapeKindLabel(item, t)} #${item.id}`,
+              : (tab === 'files' || !doc)
+                ? h('div', { className: 'dshv-files', 'data-tour': 'files' },
+                    filesBusy
+                      ? h('div', { className: 'dshv-hint', style: { padding: 12 } }, t('refreshing'))
+                      : files.length
+                        ? files.map((file) => h('div', {
+                            key: file.path,
+                            className: `dshv-file${doc && doc.path === file.path ? ' active' : ''}`,
+                            onClick: () => { openFile(file.path, 1); setTab('shapes') },
+                            title: file.path,
                           },
-                          h('span', { className: 'dshv-shapeId' }, `#${item.id}`),
-                          h('span', { className: 'dshv-shapeText' }, shapeTitle(item, t)),
-                          h('span', { className: 'dshv-shapeKind' }, shapeKindLabel(item, t))))
-                        : h('div', { className: 'dshv-hint', style: { padding: 12 } }, t('noShapes')))
-                    : h('div', { className: 'dshv-hint', style: { padding: 12 } }, t('emptyFolder'))),
-            h('div', { className: 'dshv-section', style: { marginTop: 'auto' } },
-              h('div', { className: 'dshv-sectionTitle' }, t('files')),
-              h('div', { className: 'dshv-files', style: { maxHeight: 180 } },
-                filesBusy
-                  ? h('div', { className: 'dshv-hint' }, t('refreshing'))
-                  : files.length
-                    ? files.map((file) => h('div', {
-                        key: file.path,
-                        className: `dshv-file${doc && doc.path === file.path ? ' active' : ''}`,
-                        onClick: () => openFile(file.path, 1),
-                        title: file.path,
-                      },
-                      h('div', { className: 'dshv-fileName' }, file.name),
-                      h('div', { className: 'dshv-fileMeta' }, `${Math.max(1, Math.round(file.size / 1024))} KB`)))
-                    : h('div', { className: 'dshv-hint' }, filesError || t('noFiles'))),
-              h('div', { className: 'dshv-hint', style: { marginTop: 6 } }, t('readOnlyHint'))),
+                          h('div', { className: 'dshv-fileName' }, file.name),
+                          h('div', { className: 'dshv-fileMeta' }, `${Math.max(1, Math.round(file.size / 1024))} KB`)))
+                        : h('div', { className: 'dshv-hint', style: { padding: 12 } }, filesError || t('noFiles')),
+                    h('div', { className: 'dshv-hint', style: { padding: '6px 12px 10px' } }, t('readOnlyHint')))
+                : h('div', { className: 'dshv-shapeListWrap', 'data-tour': 'files' },
+                    doc.shapes.length > 0
+                      ? h('div', { className: 'dshv-shapeFilter' },
+                          h('input', {
+                            className: 'dshv-input',
+                            placeholder: t('filterShapes'),
+                            value: shapeFilter,
+                            onChange: (e) => setShapeFilter(e.target.value),
+                          }),
+                          shapeFilter
+                            ? h('button', {
+                                type: 'button',
+                                className: 'dshv-iconBtn',
+                                title: t('close'),
+                                onClick: () => setShapeFilter(''),
+                              }, '✕')
+                            : null)
+                      : null,
+                    h('div', { className: 'dshv-shapeList' },
+                      (() => {
+                        const q = shapeFilter.trim().toLowerCase()
+                        const visible = q
+                          ? doc.shapes.filter((item) =>
+                              ('#' + item.id).toLowerCase().includes(q)
+                              || shapeTitle(item, t).toLowerCase().includes(q)
+                              || shapeKindLabel(item, t).toLowerCase().includes(q))
+                          : doc.shapes
+                        return visible.length
+                          ? visible.map((item) => h('div', {
+                              key: item.id,
+                              className: `dshv-shapeRow${item.id === selected ? ' active' : ''}${item.id === hoveredId ? ' hovered' : ''}`,
+                              onPointerEnter: () => setHoveredId(item.id),
+                              onPointerLeave: () => setHoveredId((prev) => (prev === item.id ? null : prev)),
+                              onClick: () => openSelected(item.id, undefined, { scrollIntoView: true }),
+                              title: `${shapeKindLabel(item, t)} #${item.id}`,
+                            },
+                            h('span', { className: 'dshv-shapeId' }, `#${item.id}`),
+                            h('span', { className: 'dshv-shapeText' }, shapeTitle(item, t)),
+                            h('span', { className: 'dshv-shapeKind' }, shapeKindLabel(item, t))))
+                          : h('div', { className: 'dshv-hint', style: { padding: 12 } }, t('noShapes'))
+                      })())),
             h('div', { className: 'dshv-section' },
               h('div', { className: 'dshv-sectionTitle' }, t('tools')),
               h('div', { className: 'dshv-kinds' },
@@ -3105,15 +3339,17 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               },
               h('span', { className: 'dshv-foldIcon' }, stencilOpen ? '\u25BE' : '\u25B8'),
               h('span', null, t('stencil'))),
-              stencilOpen ? h('div', null,
-              h('div', { className: 'dshv-row' },
+              stencilOpen ? h('div', { className: 'dshv-foldBody' },
+              h('div', { className: 'dshv-row dshv-stencilRow' },
                 h('input', {
                   className: 'dshv-input',
                   placeholder: t('stencilPlaceholder'),
                   value: stencilPath,
                   onChange: (event) => setStencilPath(event.target.value),
+                  onKeyDown: (event) => { if (event.key === 'Enter' && stencilPath.trim()) loadStencil() },
                 }),
                 h(Btn, { small: true, disabled: !stencilPath.trim(), onClick: loadStencil }, t('load'))),
+              stencilError ? h('div', { className: 'dshv-warn' }, stencilError) : null,
               stencilMasters.length
                 ? h('div', { className: 'dshv-kinds', style: { marginTop: 8 } },
                     stencilMasters.map((master) => h('button', { type: 'button',
@@ -3123,7 +3359,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                       disabled: !doc,
                       onClick: () => insertMaster(master),
                     }, h('span', { className: 'dshv-kindGlyph' }, '\u25C8'), h('span', null, master.name))))
-                : h('div', { className: 'dshv-hint', style: { marginTop: 6 } }, t('stencilHint'))) : null)),
+                : h('div', { className: 'dshv-hint', style: { marginTop: 8 } }, t('stencilHint'))) : null)),
 
           h('div', { className: 'dshv-pane dshv-center', 'data-tour': 'canvas' },
             nothingOpen
@@ -3201,10 +3437,40 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                         onPointerMove: onCanvasPointerMove,
                         onPointerLeave: onCanvasPointerLeave,
                         onContextMenu: (e) => e.preventDefault(),
-                        dangerouslySetInnerHTML: { __html: withSelection(doc.svg, shape, doc.pageSize.h) },
+                        dangerouslySetInnerHTML: { __html: withSelection(doc.svg, shape, doc.pageSize.h, { shapes: doc.shapes, showIds }) },
                         style: { width: '100%', height: '100%' },
                       }),
                       ))),
+                  h('div', { className: 'dshv-toolRail' },
+                    h('button', { type: 'button',
+                      className: `dshv-toolBtn${tool === 'select' ? ' on' : ''}`,
+                      title: t('selectTool'),
+                      onClick: () => { setTool('select'); setLinkFrom(null) },
+                    }, h('svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinejoin: 'round' },
+                      h('path', { d: 'M3.5 2.5l8.5 5-4 1.2-1.8 4.3z' }))),
+                    h('button', { type: 'button',
+                      className: `dshv-toolBtn${tool === 'link' ? ' on' : ''}`,
+                      title: t('linkTool'),
+                      onClick: () => { setTool((v) => (v === 'link' ? 'select' : 'link')); setLinkFrom(null) },
+                    }, h('svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' },
+                      h('circle', { cx: 3.5, cy: 12.5, r: 1.6 }),
+                      h('path', { d: 'M5 12.5h4V3.5h3.5M10.5 1.8l2 1.7-2 1.7' }))),
+                    h('button', { type: 'button',
+                      className: `dshv-toolBtn${tool === 'line' ? ' on' : ''}`,
+                      title: t('addLine'),
+                      onClick: () => {
+                        setTool((v) => (v === 'line' ? 'select' : 'line'))
+                        setLinkFrom(null)
+                        setNotice(t(tool === 'line' ? 'lineToolOff' : 'lineToolOn'))
+                      },
+                    }, h('svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' },
+                      h('line', { x1: 3, y1: 13, x2: 13, y2: 3 }))),
+                    h('button', { type: 'button',
+                      className: `dshv-toolBtn${tool === 'hand' ? ' on' : ''}`,
+                      title: t('handTool'),
+                      onClick: () => { setTool((v) => (v === 'hand' ? 'select' : 'hand')); setLinkFrom(null) },
+                    }, h('svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' },
+                      h('path', { d: 'M8 2v12M2 8h12M8 2l-2 2M8 2l2 2M8 14l-2-2M8 14l2-2M2 8l2-2M2 8l2 2M14 8l-2-2M14 8l-2 2' })))),
                   h('div', { className: 'dshv-dragtip', ref: tipRef, style: { display: 'none' } }),
                   h('div', { className: 'dshv-dock' }, h('div', { className: 'dshv-zoom' },
                     h('button', { type: 'button', className: 'dshv-zbtn', title: t('zoomOut'), onClick: () => setZoom((v) => Math.max(0.15, Math.round((v ?? 1) * 0.8 * 1000) / 1000)) }, '\u2212'),
@@ -3212,20 +3478,15 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                     h('button', { type: 'button', className: 'dshv-zbtn', title: t('zoomIn'), onClick: () => setZoom((v) => Math.min(8, Math.round((v ?? 1) * 1.25 * 1000) / 1000)) }, '+'),
                     h('span', { className: 'dshv-zsep' }),
                     h('button', { type: 'button',
-                      className: `dshv-zbtn${tool === 'link' ? ' on' : ''}`,
-                      title: t('linkTool'),
-                      onClick: () => { setTool((v) => (v === 'link' ? 'select' : 'link')); setLinkFrom(null) },
-                    }, t('dockLink')),
-                    h('button', { type: 'button',
-                      className: `dshv-zbtn${tool === 'hand' ? ' on' : ''}`,
-                      title: t('handTool'),
-                      onClick: () => setTool((v) => (v === 'hand' ? 'select' : 'hand')),
-                    }, t('dockPan')),
-                    h('button', { type: 'button',
                       className: `dshv-zbtn${showGrid ? ' on' : ''}`,
                       title: t('gridToggle'),
                       onClick: () => setShowGrid((v) => !v),
-                    }, t('dockGrid')))))),
+                    }, t('dockGrid')),
+                    h('button', { type: 'button',
+                      className: `dshv-zbtn${showIds ? ' on' : ''}`,
+                      title: t('idsToggle'),
+                      onClick: () => setShowIds((v) => !v),
+                    }, t('dockIds')))))),
 
           h('div', { className: 'dshv-pane dshv-right', style: inspectorOpen && doc ? undefined : { display: 'none' } },
             detail
@@ -3283,12 +3544,11 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             : null,
           configError ? h('span', { className: 'err' }, configError) : null,
           h('span', { className: 'dshv-grow' }),
-          doc ? h('span', { className: 'dshv-ver dshv-shortcutHint', title: t('shortcutHint') }, t('shortcutHint')) : null,
           h('span', { className: 'dshv-ver', title: 'client build' }, 'v' + CLIENT_BUILD),
           doc ? h('span', { className: 'dshv-badge' }, t('autosave')) : null),
 
         tourStep >= 0
-          ? h('div', { className: 'dshv-tour' },
+          ? h('div', { className: 'dshv-tour', onMouseDown: (e) => { if (e.target === e.currentTarget) finishTour() } },
               tourBox
                 ? h('div', { className: 'dshv-tourSpot', style: {
                     left: tourBox.left - 4, top: tourBox.top - 4,
@@ -3297,19 +3557,43 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                 : null,
               h('div', { className: 'dshv-tourCard', style: (() => {
                 if (!tourBox) return { left: 12, right: 12, bottom: 12 }
+                const cardW = Math.min(340, Math.max(240, (tourBox.panelWidth || 640) - 24))
+                const target = TOUR_STEPS[tourStep].target
+                if (target === 'canvas') {
+                  return {
+                    left: Math.max(12, Math.round(tourBox.left + (tourBox.width - cardW) / 2)),
+                    top: Math.max(12, Math.round(tourBox.top + 28)),
+                    width: cardW,
+                  }
+                }
+                if (tourBox.left < 40 && tourBox.width < 280 && tourBox.panelWidth - (tourBox.left + tourBox.width) > cardW + 24) {
+                  return {
+                    left: Math.round(tourBox.left + tourBox.width + 14),
+                    top: Math.max(12, Math.min(tourBox.top, tourBox.panelHeight - 210)),
+                    width: cardW,
+                  }
+                }
+                const left = Math.min(Math.max(12, Math.round(tourBox.left)), Math.max(12, (tourBox.panelWidth || 640) - cardW - 12))
                 const below = tourBox.top + tourBox.height + 12
                 const fits = tourBox.panelHeight - below > 190
                 return fits
-                  ? { left: 12, width: 320, top: below }
-                  : { left: 12, width: 320, top: Math.max(12, tourBox.top - 196) }
+                  ? { left, width: cardW, top: below }
+                  : { left, width: cardW, top: Math.max(12, tourBox.top - 196) }
               })() },
-                h('div', { className: 'dshv-tourProgress' }, t('tourProgress', { n: tourStep + 1 })),
+                h('div', { className: 'dshv-tourHead' },
+                  h('div', { className: 'dshv-tourProgress' }, t('tourProgress', { n: tourStep + 1 })),
+                  h('div', { className: 'dshv-tourDots' },
+                    TOUR_STEPS.map((s, idx) => h('span', {
+                      key: s.target,
+                      className: 'dshv-tourDot' + (idx === tourStep ? ' on' : (idx < tourStep ? ' done' : '')),
+                    }))),
+                  h('button', { type: 'button', className: 'dshv-iconBtn', title: t('close'), onClick: finishTour }, '✕')),
                 h('div', { className: 'dshv-tourTitle' }, t(TOUR_STEPS[tourStep].title)),
                 h('div', { className: 'dshv-tourBody' }, t(TOUR_STEPS[tourStep].body)),
                 h('div', { className: 'dshv-tourActions' },
                   h('button', { type: 'button', className: 'dshv-linkBtn', onClick: finishTour }, t('tourSkip')),
                   tourStep > 0
-                    ? h(Btn, { variant: 'ghost', small: true, onClick: () => setTourStep(tourStep - 1) }, t('tourPrev'))
+                    ? h(Btn, { variant: 'ghost', small: true, onClick: () => goTourStep(tourStep - 1) }, t('tourPrev'))
                     : null,
                   h(Btn, { variant: 'primary', small: true, onClick: tourNext },
                     tourStep === TOUR_STEPS.length - 1 ? t('tourDone') : t('tourNext')))))
@@ -3447,23 +3731,33 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           })),
 
         detail.type === 'Shape' && shape && shape.connector
-          ? h('div', { className: 'dshv-section' },
-              h('div', { className: 'dshv-sectionTitle' }, t('route')),
-              h('div', { className: 'dshv-hint' }, t('routeHint')),
-              h('div', { className: 'dshv-routeBlock' },
-                h('div', { className: 'dshv-miniLabel' }, t('startDir')),
+          ? (() => {
+              const isStraight = cellNum('ShapeRouteStyle', 1) === 16
+              return h('div', { className: 'dshv-section' },
+                h('div', { className: 'dshv-sectionTitle' }, t('route')),
+                h('div', { className: 'dshv-miniLabel', style: { marginBottom: 4 } }, t('connStyle')),
                 h('div', { className: 'dshv-seg' },
-                  ...[['top', '↑'], ['bottom', '↓'], ['left', '←'], ['right', '→']].map(([dir, glyph]) =>
-                    h('button', { key: 'start-' + dir, type: 'button', className: 'dshv-segBtn',
-                      title: t('startDir') + ': ' + dir, onClick: () => onEndDirection('start', dir) }, glyph)))),
-              h('div', { className: 'dshv-routeBlock' },
-                h('div', { className: 'dshv-miniLabel' }, t('endDir')),
-                h('div', { className: 'dshv-seg' },
-                  ...[['top', '↑'], ['bottom', '↓'], ['left', '←'], ['right', '→']].map(([dir, glyph]) =>
-                    h('button', { key: 'end-' + dir, type: 'button', className: 'dshv-segBtn',
-                      title: t('endDir') + ': ' + dir, onClick: () => onEndDirection('end', dir) }, glyph)))),
-              h('div', { className: 'dshv-routeAuto' },
-                h(Btn, { small: true, variant: 'ghost', onClick: () => onRouteStyle('auto') }, t('route_auto'))))
+                  h('button', { type: 'button', className: 'dshv-segBtn' + (!isStraight ? ' on' : ''),
+                    onClick: () => onCommitCell({ ShapeRouteStyle: 1 }) }, t('routeOrtho')),
+                  h('button', { type: 'button', className: 'dshv-segBtn' + (isStraight ? ' on' : ''),
+                    onClick: () => onCommitCell({ ShapeRouteStyle: 16 }) }, t('routeStraight'))),
+                isStraight ? null : h(React.Fragment, null,
+                  h('div', { className: 'dshv-hint' }, t('routeHint')),
+                  h('div', { className: 'dshv-routeBlock' },
+                    h('div', { className: 'dshv-miniLabel' }, t('startDir')),
+                    h('div', { className: 'dshv-seg' },
+                      ...[['top', '↑'], ['bottom', '↓'], ['left', '←'], ['right', '→']].map(([dir, glyph]) =>
+                        h('button', { key: 'start-' + dir, type: 'button', className: 'dshv-segBtn',
+                          title: t('startDir') + ': ' + dir, onClick: () => onEndDirection('start', dir) }, glyph)))),
+                  h('div', { className: 'dshv-routeBlock' },
+                    h('div', { className: 'dshv-miniLabel' }, t('endDir')),
+                    h('div', { className: 'dshv-seg' },
+                      ...[['top', '↑'], ['bottom', '↓'], ['left', '←'], ['right', '→']].map(([dir, glyph]) =>
+                        h('button', { key: 'end-' + dir, type: 'button', className: 'dshv-segBtn',
+                          title: t('endDir') + ': ' + dir, onClick: () => onEndDirection('end', dir) }, glyph)))),
+                  h('div', { className: 'dshv-routeAuto' },
+                    h(Btn, { small: true, variant: 'ghost', onClick: () => onRouteStyle('auto') }, t('route_auto')))))
+            })()
           : null,
 
         h('div', { className: 'dshv-section' },
@@ -3665,7 +3959,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
     function GuideDialog({ t, onClose, onDismiss, onStart }) {
       return h('div', { className: 'dshv-overlayDialog', onMouseDown: (e) => { if (e.target === e.currentTarget) onClose() } },
         h('div', { className: 'dshv-dialog dshv-guideDialog' },
-          h('h3', null, t('guideTitle')),
+          h('div', { className: 'dshv-dialogHead' },
+            h('h3', null, t('guideTitle')),
+            h('button', { type: 'button', className: 'dshv-iconBtn', title: t('close'), onClick: onClose }, '✕')),
           h('p', { className: 'dshv-guideIntro' }, t('guideIntro')),
           h('ol', { className: 'dshv-guideList' },
             GUIDE_STEPS.map((step, index) => h('li', { key: step.title },
@@ -3675,7 +3971,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                 h('span', { className: 'dshv-guideStepBody' }, t(step.body)))))),
           h('div', { className: 'dshv-shortcuts' }, t('guideShortcuts')),
           h('div', { className: 'dshv-dialogActions' },
-            h(Btn, { variant: 'ghost', onClick: onDismiss }, t('guideDismiss')),
+            h('button', { type: 'button', className: 'dshv-linkBtn', style: { marginRight: 'auto', marginTop: 0 }, onClick: onDismiss }, t('guideDismiss')),
+            h(Btn, { variant: 'ghost', onClick: onClose }, t('guideClose')),
             h(Btn, { variant: 'primary', onClick: onStart }, t('tourStart')))))
     }
 
@@ -3776,8 +4073,15 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   border-bottom:1px solid var(--dsw-alias-border-l1)}
 .dshv-title{font-size:13px;font-weight:600;line-height:1.25}
 .dshv-sub{font-size:11px;line-height:1.3;margin-top:1px;color:var(--dsw-alias-label-secondary)}
-.dshv-actions{gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
-.dshv-actions::-webkit-scrollbar{display:none}
+.dshv-actions{gap:4px;min-width:0}
+.dshv-moreWrap{position:relative;display:inline-flex}
+.dshv-moreMenu{position:absolute;top:calc(100% + 6px);right:0;min-width:148px;padding:5px;border-radius:10px;
+  background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);
+  box-shadow:0 12px 32px rgba(15,23,42,.14),0 2px 6px rgba(15,23,42,.06);z-index:30;display:flex;flex-direction:column;gap:2px}
+.dshv-moreItem{display:flex;align-items:center;width:100%;height:30px;padding:0 10px;border:0;border-radius:6px;
+  background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;text-align:left;cursor:pointer;white-space:nowrap}
+.dshv-moreItem:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}
+.dshv-moreItem:disabled{opacity:.45;cursor:default}
 .dshv-actions .dshv-sep{width:1px;height:18px;background:var(--dsw-alias-border-l1);margin:0 4px;flex:0 0 1px}
 .dshv-btn{height:28px;padding:0 9px;border-radius:6px;font-size:12px;font-weight:500}
 .dshv-btn.ghost{color:var(--dsw-alias-label-secondary)}
@@ -3867,7 +4171,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-guideDialog{width:470px}
 .dshv-guideDialog h3{margin:0 0 6px}
 .dshv-shortcuts{margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);
-  font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
+  border:1px solid var(--dsw-alias-border-l1);font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
 
 /* ---- design tokens: one scale for radius, type, control height, elevation ----
    The panel grew through three stylesheets; these tokens are the vocabulary the
@@ -3914,19 +4218,44 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-tour{position:absolute;inset:0;z-index:40}
 .dshv-tourSpot{position:absolute;border-radius:8px;border:2px solid var(--dshv-accent);
   box-shadow:0 0 0 9999px rgba(9,11,16,.45);pointer-events:none;transition:all .18s ease}
-.dshv-tourCard{position:absolute;box-sizing:border-box;max-width:calc(100% - 24px);padding:12px 14px;
+.dshv-tourCard{position:absolute;box-sizing:border-box;max-width:calc(100% - 24px);padding:14px 16px;
   border-radius:10px;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);
   box-shadow:0 18px 40px rgba(0,0,0,.24)}
-.dshv-tourProgress{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
-  color:var(--dshv-accent);margin-bottom:4px}
+.dshv-tourHead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.dshv-tourProgress{font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--dshv-accent);margin:0}
+.dshv-tourDots{display:flex;align-items:center;gap:4px;margin-right:auto}
+.dshv-tourDot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-border-l2)}
+.dshv-tourDot.done{background:var(--dshv-accent-line)}
+.dshv-tourDot.on{width:14px;border-radius:999px;background:var(--dshv-accent)}
+.dshv-dialogHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.dshv-dialogHead h3{margin:0}
+.dshv-foldBody{margin-top:10px}
+.dshv-stencilRow{gap:8px}
+.dshv-pane.dshv-left .dshv-shapeListWrap{flex:0 0 auto;display:flex;flex-direction:column}
+.dshv-shapeRow:hover,.dshv-shapeRow.hovered{background:var(--dsw-alias-bg-layer-2)}
+.dshv-shapeRow.hovered:not(.active){box-shadow:inset 2px 0 0 var(--dshv-accent-line)}
+.dshv-shapeRow.active{border-left-color:var(--dsw-accent);background:var(--dshv-accent-soft)}
+.dshv-shapeFilter{display:flex;align-items:center;gap:4px;padding:6px 10px 4px}
+.dshv-shapeFilter .dshv-input{height:24px;font-size:11.5px}
+.dshv-stencilRow .dshv-btn{flex-shrink:0;min-width:48px;padding:0 10px}
 .dshv-tourTitle{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);margin-bottom:4px}
 .dshv-tourBody{font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-secondary)}
 .dshv-tourActions{display:flex;align-items:center;gap:8px;margin-top:12px}
 .dshv-tourActions .dshv-linkBtn{margin-top:0;margin-right:auto}
 
 /* ---- inspector: sticky shape header, two-column numbers, segmented pickers ---- */
-.dshv-right{scrollbar-gutter:stable}
-.dshv-inspector{display:flex;flex-direction:column;flex:1;min-height:0}
+.dshv-right{scrollbar-gutter:stable;background:var(--dsw-alias-bg-layer-2)}
+.dshv-inspector{display:flex;flex-direction:column;flex:1;min-height:0;padding-bottom:12px}
+.dshv-inspector .dshv-section{margin:8px 10px 0;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;
+  background:var(--dsw-alias-bg-base);padding:10px 12px}
+.dshv-inspector .dshv-sectionDanger{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary,#E5484D) 22%,var(--dsw-alias-border-l1))}
+.dshv-colorGroup{margin-bottom:8px}
+.dshv-colorGroup .dshv-field{margin-bottom:4px}
+.dshv-swatches{display:flex;align-items:center;gap:5px;padding-left:68px}
+.dshv-swatchDot{width:16px;height:16px;padding:0;border-radius:4px;border:1px solid var(--dsw-alias-border-l2);cursor:pointer;flex:0 0 16px;transition:transform .1s}
+.dshv-swatchDot:hover{transform:scale(1.15)}
+.dshv-swatchDot.on{outline:2px solid var(--dshv-accent);outline-offset:1px}
 .dshv-inspHead{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:9px;padding:10px 12px;
   background:var(--dsw-alias-bg-layer-1);border-bottom:1px solid var(--dsw-alias-border-l1)}
 .dshv-inspBadge{display:flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 30px;
@@ -3982,11 +4311,15 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   --dshv-accent-soft:color-mix(in srgb, var(--dshv-accent) 12%, transparent);
   --dshv-accent-line:color-mix(in srgb, var(--dshv-accent) 35%, transparent)}
 .dshv-fab{pointer-events:auto;position:fixed;z-index:2147482000;display:flex;align-items:center;gap:8px;
-  padding:8px 13px;border-radius:999px;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);
-  border:1px solid var(--dsw-alias-border-l2);box-shadow:0 8px 22px rgba(0,0,0,.18);cursor:pointer;font-size:12px;
-  font-weight:600;font-family:inherit;user-select:none}
-.dshv-fab:hover{border-color:var(--dshv-accent)}
-.dshv-fab.active{background:var(--dshv-accent);color:#fff;border-color:transparent}
+  padding:8px 13px;border-radius:22px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);
+  border:1px solid var(--dsw-alias-border-l2);box-shadow:0 4px 16px rgba(15,23,42,.12),0 1px 3px rgba(15,23,42,.08);
+  cursor:pointer;font-size:12px;font-weight:600;font-family:inherit;user-select:none;
+  transition:width 160ms cubic-bezier(0.2, 0.8, 0.2, 1),border-color 140ms ease,box-shadow 140ms ease,background-color 140ms ease}
+.dshv-fab:hover{border-color:var(--dshv-accent-line);box-shadow:0 8px 24px rgba(15,23,42,.16),0 2px 6px rgba(15,23,42,.08)}
+.dshv-fab:focus-visible{outline:2px solid var(--dshv-accent);outline-offset:2px}
+.dshv-fab .dshv-fabIcon{display:flex;flex:none;color:var(--dshv-accent);transition:color 140ms ease}
+.dshv-fab.active{background:var(--dshv-accent);color:#fff;border-color:transparent;box-shadow:0 8px 24px rgba(65,118,230,.32)}
+.dshv-fab.active .dshv-fabIcon{color:#fff}
 .dshv-float{pointer-events:auto;position:fixed;z-index:2147482100;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);
   border:1px solid var(--dsw-alias-border-l2);border-radius:12px;overflow:hidden;
   box-shadow:0 24px 60px rgba(0,0,0,.26), 0 2px 8px rgba(0,0,0,.12)}
@@ -4015,6 +4348,13 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 /* The toolbar lives in its own row under the canvas instead of floating over the
    page: a floating bar sat on the drawing and could swallow clicks meant for a
    connector handle near the bottom edge. */
+.dshv-toolRail{position:absolute;left:12px;top:12px;z-index:8;display:flex;flex-direction:column;gap:3px;padding:4px;
+  border-radius:10px;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);
+  box-shadow:0 4px 14px rgba(0,0,0,.10)}
+.dshv-toolBtn{width:30px;height:30px;padding:0;border:1px solid transparent;border-radius:7px;background:transparent;
+  color:var(--dsw-alias-label-secondary);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.dshv-toolBtn:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.dshv-toolBtn.on{background:var(--dshv-accent-soft);color:var(--dshv-accent);border-color:var(--dshv-accent-line)}
 .dshv-dock{flex:0 0 auto;display:flex;align-items:center;justify-content:center;
   padding:8px 14px 10px;background:var(--dsw-alias-bg-layer-2);border-top:1px solid var(--dsw-alias-border-l1)}
 .dshv-zoom{display:inline-flex;align-items:center;gap:2px;padding:3px 4px;border-radius:10px;
@@ -4026,7 +4366,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-zbtn.on:hover{background:var(--dshv-accent-soft)}
 .dshv-zfit{min-width:52px}
 .dshv-kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}
-.dshv-fold{display:flex;align-items:center;gap:5px;width:100%;border:none;background:none;padding:0;cursor:pointer;font-family:inherit;text-align:left}
+.dshv-fold{display:flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;border:none;background:none;padding:0;margin-bottom:0;cursor:pointer;font-family:inherit;text-align:left}
 .dshv-foldIcon{font-size:9px;color:var(--dsw-alias-label-secondary)}
 .dshv-kind{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-radius:7px;
   border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);cursor:pointer;
@@ -4273,13 +4613,11 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             justifyContent: peek ? 'flex-start' : 'center',
             gap: '8px',
             padding: peek ? '0 14px' : '0',
-            borderRadius: '999px',
-            boxShadow: '0 6px 20px rgba(0,0,0,0.22)',
+            borderRadius: '22px',
             cursor: 'pointer',
             overflow: 'hidden',
             whiteSpace: 'nowrap',
             zIndex: 2147482000,
-            transition: 'width 160ms cubic-bezier(0.2, 0.8, 0.2, 1)',
             touchAction: 'none',
             userSelect: 'none',
             fontFamily: 'inherit',
@@ -4287,20 +4625,22 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             fontWeight: 600,
           },
         },
-          h('span', { style: { display: 'flex', flex: 'none' } }, h(Icon, { size: 20 })),
+          h('span', { className: 'dshv-fabIcon' }, h(Icon, { size: 19 })),
           h('span', {
             ref: measureRef,
             'aria-hidden': 'true',
             style: { position: 'absolute', left: '-9999px', top: 0, display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap', pointerEvents: 'none' },
           },
-            h(Icon, { size: 20 }),
+            h(Icon, { size: 19 }),
             h('span', { style: { fontSize: '12px', fontWeight: 600 } }, t('nav')),
-            h('span', { style: { fontSize: '12px' } }, '›')),
+            h('svg', { width: 12, height: 12, viewBox: '0 0 12 12', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' },
+              h('path', { d: 'M4.5 2.5L8 6 4.5 9.5' }))),
           h('span', {
-            style: { display: peek ? 'flex' : 'none', alignItems: 'center', gap: '6px', marginLeft: '2px', pointerEvents: 'none' },
+            style: { display: peek ? 'flex' : 'none', alignItems: 'center', gap: '5px', pointerEvents: 'none' },
           },
             h('span', { style: { fontSize: '12px', fontWeight: 600 } }, t('nav')),
-            h('span', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, '›')),
+            h('svg', { width: 12, height: 12, viewBox: '0 0 12 12', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', style: { opacity: 0.7 } },
+              h('path', { d: 'M4.5 2.5L8 6 4.5 9.5' }))),
         ),
         open
           ? h('div', { className: 'dshv-float', style: { left: geom.x, top: geom.y, width: geom.w, height: geom.h } },

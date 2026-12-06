@@ -1471,6 +1471,10 @@ class Vsdx:
 
     def drawn_points(self, shape_id, page: int = 1):
         """The polyline actually rendered for this connector (manual beats automatic)."""
+        cells = self.shape(shape_id, page)["cells"]
+        if str(cells.get("ShapeRouteStyle") or "") == "16":
+            return [(float(cells.get("BeginX") or 0), float(cells.get("BeginY") or 0)),
+                    (float(cells.get("EndX") or 0), float(cells.get("EndY") or 0))]
         manual = self.geometry_points(shape_id, page)
         # A hand-drawn route wins even when it is a plain two-point line: otherwise
         # the router would silently take back a connector the user straightened.
@@ -1479,7 +1483,51 @@ class Vsdx:
         routes, _issues = self.page_routes(page)
         if routes.get(str(shape_id)):
             return self._simplify(routes[str(shape_id)])
-        return self._connector_points(shape_id, page)
+        pts = self._connector_points(shape_id, page)
+        if len(pts) == 2 and abs(pts[0][0] - pts[1][0]) > 1e-4 and abs(pts[0][1] - pts[1][1]) > 1e-4:
+            conns = self._connects(self.page_part(page)).get(str(shape_id), [])
+            if len(conns) == 1:
+                c0 = conns[0]
+                is_start_glued = str(c0.get("cell") or "").startswith("Begin")
+                fp = pts[0] if is_start_glued else pts[1]
+                tp = pts[1] if is_start_glued else pts[0]
+                cand = self._ortho_from_glued(fp, tp, str(c0.get("to")), page)
+                if cand:
+                    return self._simplify(cand if is_start_glued else list(reversed(cand)))
+            return self._simplify(self._end_adjusted(pts, "end", pts[1][0], pts[1][1]))
+        return pts
+
+    def _ortho_from_glued(self, fp, tp, glued_sid, page: int = 1):
+        """Orthogonal path from a glued port `fp` on `glued_sid` to free point `tp`."""
+        other_shape = next((s for s in self._plain_shapes(page) if s["id"] == str(glued_sid) and not s["connector"]), None)
+        if not other_shape or not other_shape.get("bbox"):
+            return None
+        import route_grammar as _rg
+        b = other_shape["bbox"]
+        dx = fp[0] - (b["x"] + b["w"] / 2.0)
+        dy = fp[1] - (b["y"] + b["h"] / 2.0)
+        nx, ny = _rg._cardinal(dx, dy)
+        stub, lane = _rg.STUB, _rg.LANE
+        horiz = abs(nx) >= abs(ny)
+        ahead = ((tp[0] - fp[0]) * nx > 0.05) if horiz else ((tp[1] - fp[1]) * ny > 0.05)
+        if ahead:
+            mid = (tp[0], fp[1]) if horiz else (fp[0], tp[1])
+            return _rg._clean([fp, mid, tp])
+        a = (fp[0] + nx * stub, fp[1] + ny * stub)
+        if horiz:
+            ly = b["y"] + b["h"] + lane if tp[1] >= b["y"] + b["h"] / 2.0 else b["y"] - lane
+            cand = _rg._clean([fp, a, (a[0], ly), (tp[0], ly), tp])
+        else:
+            lx = b["x"] + b["w"] + lane if tp[0] >= b["x"] + b["w"] / 2.0 else b["x"] - lane
+            cand = _rg._clean([fp, a, (lx, a[1]), (lx, tp[1]), tp])
+        if _rg._crosses(cand, {str(glued_sid): b}, set()):
+            if horiz:
+                lx = b["x"] - lane if nx < 0 else b["x"] + b["w"] + lane
+                cand = _rg._clean([fp, (lx, fp[1]), (lx, ly), (tp[0], ly), tp])
+            else:
+                ly = b["y"] - lane if ny < 0 else b["y"] + b["h"] + lane
+                cand = _rg._clean([fp, (fp[0], ly), (lx, ly), (lx, tp[1]), tp])
+        return cand
 
     def move_segment(self, shape_id, index, delta, page: int = 1):
         """Slide one run of a connector, Visio style.
@@ -1557,15 +1605,19 @@ class Vsdx:
         if target is None:
             raise VsdxError("shape %s not found on page %d" % (shape_id, page))
         prefix = "Begin" if end == "start" else "End"
+        other_prefix = "End" if end == "start" else "Begin"
+        prev_pts = list(self.drawn_points(sid, page))
+        is_straight = str(_cellv(target, "ShapeRouteStyle") or "") == "16"
+        other_sid = None
         conns = root.find(_v("Connects"))
         if conns is not None:
             for row in list(conns.findall(_v("Connect"))):
                 if row.get("FromSheet") == sid and row.get("FromCell") == prefix + "X":
                     conns.remove(row)
+                elif row.get("FromSheet") == sid and row.get("FromCell") == other_prefix + "X":
+                    other_sid = row.get("ToSheet")
         x, y = float(x), float(y)
         _geo, _origin, pts = self._route_rows(target)
-        if len(pts) >= 2:
-            pts = self._simplify(self._end_adjusted(pts, end, x, y))
         for name, value in ((prefix + "X", x), (prefix + "Y", y)):
             cell = _cell(target, name)
             if cell is None:
@@ -1591,12 +1643,28 @@ class Vsdx:
                 cell = ET.SubElement(target, _v("Cell"))
                 cell.set("N", name)
             cell.set("V", str(round(value, 6)))
-        if _geo is not None and len(pts) >= 2:
-            # Rows are stored relative to the shape origin, and the origin just moved
-            # with the new bounding box: rebase them or every point shifts twice.
-            ox = float(_cellv(target, "PinX") or 0) - float(_cellv(target, "LocPinX") or 0)
-            oy = float(_cellv(target, "PinY") or 0) - float(_cellv(target, "LocPinY") or 0)
-            self._write_route_rows(_geo, (ox, oy), pts)
+        if is_straight:
+            if _geo is not None:
+                target.remove(_geo)
+        else:
+            new_pts = None
+            if other_sid:
+                fp = (bx, by) if end == "end" else (ex, ey)
+                cand = self._ortho_from_glued(fp, (x, y), other_sid, page)
+                if cand:
+                    new_pts = list(reversed(cand)) if end == "start" else cand
+            if new_pts is None:
+                base = pts if len(pts) >= 2 else prev_pts
+                if len(base) >= 2:
+                    new_pts = self._simplify(self._end_adjusted(base, end, x, y))
+            if new_pts and len(new_pts) >= 2:
+                if _geo is None:
+                    _geo = ET.SubElement(target, _v("Section"))
+                    _geo.set("N", "Geometry")
+                    _geo.set("IX", "0")
+                ox = float(_cellv(target, "PinX") or 0) - float(_cellv(target, "LocPinX") or 0)
+                oy = float(_cellv(target, "PinY") or 0) - float(_cellv(target, "LocPinY") or 0)
+                self._write_route_rows(_geo, (ox, oy), new_pts)
         self._write_page(part, root)
         return {"ok": True, "shape_id": sid, "end": str(end),
                 "x": round(x, 4), "y": round(y, 4)}
@@ -1793,6 +1861,13 @@ class Vsdx:
         """
         pts = [tuple(pt) for pt in pts]
         x, y = float(x), float(y)
+        if len(pts) == 2:
+            fx, fy = pts[1] if str(end) == "start" else pts[0]
+            if abs(x - fx) < 1e-6 or abs(y - fy) < 1e-6:
+                return [(x, y), (fx, fy)] if str(end) == "start" else [(fx, fy), (x, y)]
+            horiz = abs(pts[1][0] - pts[0][0]) >= abs(pts[1][1] - pts[0][1])
+            bend = (x, fy) if horiz else (fx, y)
+            return [(x, y), bend, (fx, fy)] if str(end) == "start" else [(fx, fy), bend, (x, y)]
         if str(end) == "start":
             ax, ay = pts[1]
             if abs(ay - pts[0][1]) < 1e-6:          # first run is horizontal

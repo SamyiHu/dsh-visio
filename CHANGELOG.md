@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.24.14 — 2026-12-06
+
+### Changed
+
+- **Refreshed panel UI and layout**: streamlined the header with a `⋯` overflow menu for maintenance actions (`Refresh`, `Audit`, `Fix units`), reorganized the left sidebar into `Shapes` / `Drawings` / `Pages` tabs, moved canvas mode tools (`Select`, `Link`, `Line`, `Hand`) to a floating left rail, simplified the bottom view pill (`Zoom`, `Grid`, `#IDs`), added card-grouped inspector sections with preset colour swatches, and unified solid card surfaces across dialogs, menus and the floating launcher.
+- **Shape identification and onboarding**: added bidirectional hover highlight between the shape list and canvas, a shape search filter, a `#IDs` canvas badge toggle, connection labels (`#from → #to`) for unnamed connectors, crisp vector SVG icons in the shape palette, and updated 4-step tour positioning and shortcuts.
+
+### Fixed
+
+- **Shape geometry & rounding**: fixed vertically inverted `triangle`, `trapezoid`, `arrow_up`, `arrow_down`, and `line` Rel* coordinates in `engine/kinds.py`, set `terminator` rounding to `0.5`, rendered `Rounding` corners in SVG/PNG output, and populated localized default text per shape kind.
+- **Rotated ports & smart connector routing**: rotated connection ports with `Angle` across backend (`ports()`, `reglue()`, `route_grammar.anchors()`) and frontend (`portsOf()`), fixed `Begin`/`End` connector ordering after `reglue`, kept connectors from crossing or hugging glued shapes, kept free endpoints orthogonal in right-angle mode, added a `Right-angle` / `Straight` (`ShapeRouteStyle`) toggle, enabled blue drag handles on short interior segments with live polyline preview, and fixed connector label vertical drag scaling (`dy`).
+- **Panel interaction & stability**: added solid/pattern fill colour pickers, fixed `audit` error reporting, dead-tab cleanup on missing files, `Escape` / modal keyboard guards, `pointercancel` / `blur` cleanup, and floating window maximize bounds.
+
 ## 1.24.13 — 2026-12-03
 
 ### Fixed
