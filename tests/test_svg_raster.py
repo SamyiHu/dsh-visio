@@ -109,10 +109,11 @@ class RasterTests(unittest.TestCase):
     def test_connector_line_dashes_and_arrow_head_are_painted(self):
         image = svg_raster.rasterize(self.svg, scale=96)
         stroke = (0x17, 0x36, 0x5D)
-        # The route leaves the box at y=2.0 and runs right before stepping to 1.8.
-        row = py(2.0)
+        # The route leaves the 25°-rotated box at its rotated right midpoint and runs right.
+        import math
+        row = py(2.0 - math.sin(math.radians(25)))
         hits, gaps, run = 0, 0, 0
-        for x in range(px(3.05), px(3.95)):
+        for x in range(px(2.98), px(3.95)):
             if near(image.getpixel((x, row)), stroke, 60):
                 hits += 1
                 if run == 0:

@@ -339,31 +339,39 @@ class Vsdx:
 
         Visio stores them as Connection rows relative to the shape origin; when a
         shape has none it can still be glued anywhere on its outline, so the four
-        side midpoints are the useful fallback.
+        side midpoints are the useful fallback.  Rotated shapes rotate their
+        ports around the shape centre so dots and glued lines stay on the edge.
         """
+        try:
+            w = float(_cellv(sh, "Width") or 0)
+            h = float(_cellv(sh, "Height") or 0)
+        except ValueError:
+            w = h = 0.0
         pts = []
         for sec in sh.findall(_v("Section")):
             if sec.get("N") != "Connection":
                 continue
             for row in sec.findall(_v("Row")):
                 try:
-                    pts.append((round(ox + float(_cellv(row, "X") or 0), 4),
-                                round(oy + float(_cellv(row, "Y") or 0), 4)))
+                    pts.append((ox + float(_cellv(row, "X") or 0),
+                                oy + float(_cellv(row, "Y") or 0)))
                 except ValueError:
                     continue
-        if pts:
-            return pts
-        if not fallback:
-            return []
-        try:
-            w = float(_cellv(sh, "Width") or 0)
-            h = float(_cellv(sh, "Height") or 0)
-        except ValueError:
-            return []
-        return [(round(ox, 4), round(oy + h / 2.0, 4)),
-                (round(ox + w, 4), round(oy + h / 2.0, 4)),
-                (round(ox + w / 2.0, 4), round(oy, 4)),
-                (round(ox + w / 2.0, 4), round(oy + h, 4))]
+        if not pts:
+            if not fallback or (w <= 0 and h <= 0):
+                return []
+            pts = [(ox, oy + h / 2.0),
+                   (ox + w, oy + h / 2.0),
+                   (ox + w / 2.0, oy),
+                   (ox + w / 2.0, oy + h)]
+        ang = self._angle(sh)
+        if ang and w > 0 and h > 0:
+            cx, cy = ox + w / 2.0, oy + h / 2.0
+            rad = math.radians(ang)
+            ca, sa = math.cos(rad), math.sin(rad)
+            pts = [(cx + (px - cx) * ca - (py - cy) * sa,
+                    cy + (px - cx) * sa + (py - cy) * ca) for px, py in pts]
+        return [(round(px, 4), round(py, 4)) for px, py in pts]
 
     def shapes(self, page: int = 1):
         part = self.page_part(page)
@@ -1649,13 +1657,7 @@ class Vsdx:
         # Snap to the target's nearest connection point.  A connector end must sit on a
         # port, otherwise Visio shows a floating stub that is not glued to anything.
         b = target["bbox"]
-        ports = []
-        det_t = self.shape(str(to_id), page)
-        for sec in det_t["sections"].get("Connection", []):
-            for row in sec["rows"]:
-                cells_ = row["cells"]
-                ports.append((b["x"] + float(cells_.get("X") or 0),
-                              b["y"] + float(cells_.get("Y") or 0)))
+        ports = list(target.get("ports") or [])
         if not ports:
             ports = [(b["x"], b["y"] + b["h"] / 2.0),
                      (b["x"] + b["w"], b["y"] + b["h"] / 2.0),
@@ -1723,8 +1725,6 @@ class Vsdx:
             x1, y1 = pts[i]
             x2, y2 = pts[i + 1]
             for sid, b in boxes.items():
-                if sid in glued:
-                    continue
                 if self._seg_hits_box(x1, y1, x2, y2, b):
                     return True
         return False
@@ -2807,11 +2807,14 @@ class Vsdx:
                     c_ = row["cells"]
                     rows.append((float(c_.get("X") or 0), float(c_.get("Y") or 0),
                                  float(c_.get("DirX") or 0), float(c_.get("DirY") or 0)))
-            nodes[sh["id"]] = {"bbox": sh["bbox"], "conn": rows}
+            nodes[sh["id"]] = {"bbox": sh["bbox"], "conn": rows, "angle": sh.get("angle") or 0.0}
         for sh in plain:
             if not sh["connector"]:
                 continue
-            conns = sh.get("connects") or []
+            conns = sorted(
+                sh.get("connects") or [],
+                key=lambda x: 0 if str(x.get("cell") or "").startswith("Begin") else 1,
+            )
             tos = [str(x["to"]) for x in conns]
             if len(tos) == 2 and tos[0] in nodes and tos[1] in nodes and tos[0] != tos[1]:
                 edge = {"id": sh["id"], "a": tos[0], "b": tos[1]}
@@ -3038,6 +3041,54 @@ class Vsdx:
                               gradient.get("to") or gradient.get("from") or fill))
                 fill = "url(#%s)" % gid
             paths = self.geometry_paths(s["id"], page)
+            try:
+                rounding = max(0.0, float(cells.get("Rounding") or 0.0))
+            except (TypeError, ValueError):
+                rounding = 0.0
+
+            def _path_d(pts, closed, ox=0.0, oy=0.0):
+                if closed and rounding > 1e-6 and len(pts) >= 4:
+                    # Deduplicate closing point if identical to first point.
+                    ring = pts[:-1] if math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) < 1e-6 else pts
+                    n = len(ring)
+                    if n >= 3:
+                        k = 0.5522847498
+                        cmds = []
+                        for i in range(n):
+                            p_prev = ring[(i - 1) % n]
+                            p_curr = ring[i]
+                            p_next = ring[(i + 1) % n]
+                            vx1, vy1 = p_prev[0] - p_curr[0], p_prev[1] - p_curr[1]
+                            vx2, vy2 = p_next[0] - p_curr[0], p_next[1] - p_curr[1]
+                            d1 = math.hypot(vx1, vy1)
+                            d2 = math.hypot(vx2, vy2)
+                            if d1 < 1e-6 or d2 < 1e-6:
+                                sx, sy = p_curr[0] + ox, H - (p_curr[1] + oy)
+                                cmds.append(("M %0.4f %0.4f" if i == 0 else "L %0.4f %0.4f") % (sx, sy))
+                                continue
+                            t = min(rounding, d1 * 0.5, d2 * 0.5)
+                            ix = p_curr[0] + vx1 * (t / d1)
+                            iy = p_curr[1] + vy1 * (t / d1)
+                            ex = p_curr[0] + vx2 * (t / d2)
+                            ey = p_curr[1] + vy2 * (t / d2)
+                            c1x = ix + (p_curr[0] - ix) * k
+                            c1y = iy + (p_curr[1] - iy) * k
+                            c2x = ex + (p_curr[0] - ex) * k
+                            c2y = ey + (p_curr[1] - ey) * k
+                            sx, sy = ix + ox, H - (iy + oy)
+                            cmds.append(("M %0.4f %0.4f" if i == 0 else "L %0.4f %0.4f") % (sx, sy))
+                            cmds.append("C %0.4f %0.4f %0.4f %0.4f %0.4f %0.4f" % (
+                                c1x + ox, H - (c1y + oy),
+                                c2x + ox, H - (c2y + oy),
+                                ex + ox, H - (ey + oy),
+                            ))
+                        return " ".join(cmds) + " Z"
+                d_str = "M %0.4f %0.4f" % (pts[0][0] + ox, H - (pts[0][1] + oy))
+                for px, py in pts[1:]:
+                    d_str += " L %0.4f %0.4f" % (px + ox, H - (py + oy))
+                if closed:
+                    d_str += " Z"
+                return d_str
             if paths and pattern == "0":
                 out.append('<rect x="%0.3f" y="%0.3f" width="%0.3f" height="%0.3f" fill="transparent" stroke="none"/>'
                            % (x, y, bb["w"], bb["h"]))
@@ -3055,12 +3106,7 @@ class Vsdx:
                                    'fill-opacity="0.30" stroke="none"/>'
                                    % (cx0 + shadow["dx"], H - (cy0 + shadow["dy"]), rx, ry, shadow["color"]))
                     else:
-                        pts0 = p["pts"]
-                        sd = "M %0.4f %0.4f" % (pts0[0][0] + shadow["dx"], H - (pts0[0][1] + shadow["dy"]))
-                        for px, py in pts0[1:]:
-                            sd += " L %0.4f %0.4f" % (px + shadow["dx"], H - (py + shadow["dy"]))
-                        if p.get("closed"):
-                            sd += " Z"
+                        sd = _path_d(p["pts"], p.get("closed"), shadow["dx"], shadow["dy"])
                         out.append('<path d="%s" fill="%s" fill-opacity="0.30" stroke="none"/>'
                                    % (sd, shadow["color"]))
                 fill_attr = "none" if (p["no_fill"] or pattern == "0") else fill
@@ -3073,12 +3119,7 @@ class Vsdx:
                     out.append('<ellipse cx="%0.4f" cy="%0.4f" rx="%0.4f" ry="%0.4f" fill="%s"%s/>'
                                % (cx0, H - cy0, rx, ry, fill_attr, stroke_attr))
                 else:
-                    pts = p["pts"]
-                    d = "M %0.4f %0.4f" % (pts[0][0], H - pts[0][1])
-                    for px, py in pts[1:]:
-                        d += " L %0.4f %0.4f" % (px, H - py)
-                    if p.get("closed"):
-                        d += " Z"
+                    d = _path_d(p["pts"], p.get("closed"))
                     opacity_attr = '' if fill_op >= 1.0 else ' fill-opacity="%0.2f"' % fill_op
                     out.append('<path d="%s" fill="%s"%s%s stroke-linejoin="round"/>'
                                % (d, fill_attr, opacity_attr, stroke_attr))

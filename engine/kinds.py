@@ -15,12 +15,12 @@ KINDS = {
                    ("RelLineTo", 0, 1), ("RelLineTo", 0, 0)],
     "diamond": [("RelMoveTo", 0.5, 0), ("RelLineTo", 1, 0.5), ("RelLineTo", 0.5, 1),
                 ("RelLineTo", 0, 0.5), ("RelLineTo", 0.5, 0)],
-    "triangle": [("RelMoveTo", 0.5, 0), ("RelLineTo", 1, 1), ("RelLineTo", 0, 1),
-                 ("RelLineTo", 0.5, 0)],
+    "triangle": [("RelMoveTo", 0.5, 1), ("RelLineTo", 1, 0), ("RelLineTo", 0, 0),
+                 ("RelLineTo", 0.5, 1)],
     "parallelogram": [("RelMoveTo", 0.2, 0), ("RelLineTo", 1, 0), ("RelLineTo", 0.8, 1),
                       ("RelLineTo", 0, 1), ("RelLineTo", 0.2, 0)],
-    "trapezoid": [("RelMoveTo", 0.2, 0), ("RelLineTo", 0.8, 0), ("RelLineTo", 1, 1),
-                  ("RelLineTo", 0, 1), ("RelLineTo", 0.2, 0)],
+    "trapezoid": [("RelMoveTo", 0.2, 1), ("RelLineTo", 0.8, 1), ("RelLineTo", 1, 0),
+                  ("RelLineTo", 0, 0), ("RelLineTo", 0.2, 1)],
     "hexagon": [("RelMoveTo", 0.25, 0), ("RelLineTo", 0.75, 0), ("RelLineTo", 1, 0.5),
                 ("RelLineTo", 0.75, 1), ("RelLineTo", 0.25, 1), ("RelLineTo", 0, 0.5),
                 ("RelLineTo", 0.25, 0)],
@@ -33,19 +33,19 @@ KINDS = {
     "arrow_left": [("RelMoveTo", 1, 0.25), ("RelLineTo", 0.4, 0.25), ("RelLineTo", 0.4, 0),
                    ("RelLineTo", 0, 0.5), ("RelLineTo", 0.4, 1), ("RelLineTo", 0.4, 0.75),
                    ("RelLineTo", 1, 0.75), ("RelLineTo", 1, 0.25)],
-    "arrow_up": [("RelMoveTo", 0.25, 1), ("RelLineTo", 0.25, 0.4), ("RelLineTo", 0, 0.4),
-                 ("RelLineTo", 0.5, 0), ("RelLineTo", 1, 0.4), ("RelLineTo", 0.75, 0.4),
-                 ("RelLineTo", 0.75, 1), ("RelLineTo", 0.25, 1)],
-    "arrow_down": [("RelMoveTo", 0.25, 0), ("RelLineTo", 0.25, 0.6), ("RelLineTo", 0, 0.6),
-                   ("RelLineTo", 0.5, 1), ("RelLineTo", 1, 0.6), ("RelLineTo", 0.75, 0.6),
-                   ("RelLineTo", 0.75, 0), ("RelLineTo", 0.25, 0)],
+    "arrow_up": [("RelMoveTo", 0.25, 0), ("RelLineTo", 0.25, 0.6), ("RelLineTo", 0, 0.6),
+                 ("RelLineTo", 0.5, 1), ("RelLineTo", 1, 0.6), ("RelLineTo", 0.75, 0.6),
+                 ("RelLineTo", 0.75, 0), ("RelLineTo", 0.25, 0)],
+    "arrow_down": [("RelMoveTo", 0.25, 1), ("RelLineTo", 0.25, 0.4), ("RelLineTo", 0, 0.4),
+                   ("RelLineTo", 0.5, 0), ("RelLineTo", 1, 0.4), ("RelLineTo", 0.75, 0.4),
+                   ("RelLineTo", 0.75, 1), ("RelLineTo", 0.25, 1)],
     "ellipse": [("Ellipse", 0, 0, 0, 0)],
     "text": [],
-    "line": [("RelMoveTo", 0, 1), ("RelLineTo", 1, 0)],
+    "line": [("RelMoveTo", 0, 0), ("RelLineTo", 1, 1)],
 }
 
 # rounding is expressed as a fraction of the short side
-ROUNDING = {"roundrect": 0.12, "terminator": 0.32}
+ROUNDING = {"roundrect": 0.12, "terminator": 0.5}
 
 
 def rows_for(kind: str, w: float, h: float):

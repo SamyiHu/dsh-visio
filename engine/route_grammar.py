@@ -31,25 +31,53 @@ def _outward(box, x, y):
     return (0.0, 1.0) if dy >= 0 else (0.0, -1.0)
 
 
+def _cardinal(dx, dy):
+    if abs(dx) >= abs(dy):
+        return (1.0, 0.0) if dx >= 0 else (-1.0, 0.0)
+    return (0.0, 1.0) if dy >= 0 else (0.0, -1.0)
+
+
+def _rot(px, py, cx, cy, angle):
+    if not angle:
+        return px, py
+    import math
+    rad = math.radians(angle)
+    ca, sa = math.cos(rad), math.sin(rad)
+    return cx + (px - cx) * ca - (py - cy) * sa, cy + (px - cx) * sa + (py - cy) * ca
+
+
 def anchors(node):
     """[(x, y, nx, ny, key)] in page inches, normals pointing outwards."""
     box = node["bbox"]
+    cx, cy = box["x"] + box["w"] / 2.0, box["y"] + box["h"] / 2.0
+    ang = float(node.get("angle") or 0.0)
     rows = node.get("conn") or []
     if rows:
         out = []
         for i, (x, y, dx, dy) in enumerate(rows):
-            px, py = box["x"] + x, box["y"] + y
+            px, py = _rot(box["x"] + x, box["y"] + y, cx, cy, ang)
             if dx == 0 and dy == 0:
                 dx, dy = _outward(box, px, py)
+            else:
+                rdx, rdy = _rot(dx, dy, 0.0, 0.0, ang)
+                dx, dy = _cardinal(rdx, rdy)
             out.append((px, py, dx, dy, "c%d" % i))
         return out
-    cx, cy = box["x"] + box["w"] / 2.0, box["y"] + box["h"] / 2.0
-    return [
+    base = [
         (box["x"], cy, -1.0, 0.0, "L"),
         (box["x"] + box["w"], cy, 1.0, 0.0, "R"),
         (cx, box["y"], 0.0, -1.0, "B"),
         (cx, box["y"] + box["h"], 0.0, 1.0, "T"),
     ]
+    if not ang:
+        return base
+    out = []
+    for px, py, dx, dy, key in base:
+        rpx, rpy = _rot(px, py, cx, cy, ang)
+        rdx, rdy = _rot(dx, dy, 0.0, 0.0, ang)
+        ndx, ndy = _cardinal(rdx, rdy)
+        out.append((rpx, rpy, ndx, ndy, key))
+    return out
 
 
 def _dir_to(A, B):
@@ -199,29 +227,63 @@ def _join(a, n1, b, n2, shift=0.0):
     return [(ax, ay), (ax, by), (bx, by)]
 
 
-def _lanes(boxes, skip, p1, p2):
-    """Candidate routing lanes: just outside every box, plus the two mid lines.
+def _dir_ok(path, n1, n2):
+    """Ensure the route leaves p1 along n1 and enters p2 opposite to n2."""
+    if len(path) < 2:
+        return False
+    v1x, v1y = path[1][0] - path[0][0], path[1][1] - path[0][1]
+    v2x, v2y = path[-1][0] - path[-2][0], path[-1][1] - path[-2][1]
+    if (n1[0] != 0 or n1[1] != 0) and (v1x * n1[0] + v1y * n1[1] <= 1e-6):
+        return False
+    if (n2[0] != 0 or n2[1] != 0) and (v2x * n2[0] + v2y * n2[1] >= -1e-6):
+        return False
+    return True
 
-    The old search only nudged the join by a few tenths of an inch, so a connector
-    whose two ends sat on opposite sides of a shape had no candidate that went
-    around it and fell through to a straight line across the box.
-    """
+
+def _path_cost(path):
+    length = sum(abs(b[0] - a[0]) + abs(b[1] - a[1]) for a, b in zip(path, path[1:]))
+    return length + 0.05 * len(path)
+
+
+def _lanes(boxes, p1, p2):
+    """Candidate routing lanes: just outside every box, plus the two mid lines."""
     xs, ys = [], []
-    for sid, b in boxes.items():
-        if sid in skip:
-            continue
+    for b in boxes.values():
         xs.extend((b["x"] - LANE, b["x"] + b["w"] + LANE))
         ys.extend((b["y"] - LANE, b["y"] + b["h"] + LANE))
-    xs.extend(((p1[0] + p2[0]) / 2.0,))
-    ys.extend(((p1[1] + p2[1]) / 2.0,))
+    xs.append((p1[0] + p2[0]) / 2.0)
+    ys.append((p1[1] + p2[1]) / 2.0)
     return xs, ys
 
 
-def _via_lane(p1, n1, p2, n2, lane, vertical):
-    """Orthogonal path that leaves along n1, runs down a lane, and enters along n2."""
-    if vertical:                      # lane is an x, so the long runs are vertical
-        return _clean([p1, (lane, p1[1]), (lane, p2[1]), p2])
-    return _clean([p1, (p1[0], lane), (p2[0], lane), p2])
+def _detour_candidates(p1, a, n1, p2, b, n2, xs, ys):
+    """1-lane and 2-lane orthogonal detours between stub ends `a` and `b`."""
+    h1 = abs(n1[0]) >= abs(n1[1])
+    h2 = abs(n2[0]) >= abs(n2[1])
+    mid_x = (a[0] + b[0]) / 2.0
+    mid_y = (a[1] + b[1]) / 2.0
+    xs_s = sorted(set(round(v, 4) for v in xs), key=lambda v: abs(v - mid_x))[:10]
+    ys_s = sorted(set(round(v, 4) for v in ys), key=lambda v: abs(v - mid_y))[:10]
+    cands = []
+    # 1-lane paths
+    for lx in xs_s:
+        cands.append(_clean([p1, a, (lx, a[1]), (lx, b[1]), b, p2]))
+    for ly in ys_s:
+        cands.append(_clean([p1, a, (a[0], ly), (b[0], ly), b, p2]))
+    # 2-lane paths (U-turns / S-turns around the source or target box)
+    for lx in xs_s[:6]:
+        for ly in ys_s[:6]:
+            if h1 and not h2:
+                cands.append(_clean([p1, a, (lx, a[1]), (lx, ly), (b[0], ly), b, p2]))
+            elif not h1 and h2:
+                cands.append(_clean([p1, a, (a[0], ly), (lx, ly), (lx, b[1]), b, p2]))
+            elif h1 and h2:
+                cands.append(_clean([p1, a, (a[0], ly), (lx, ly), (lx, b[1]), b, p2]))
+                cands.append(_clean([p1, a, (lx, a[1]), (lx, ly), (b[0], ly), b, p2]))
+            else:
+                cands.append(_clean([p1, a, (lx, a[1]), (lx, ly), (b[0], ly), b, p2]))
+                cands.append(_clean([p1, a, (a[0], ly), (lx, ly), (lx, b[1]), b, p2]))
+    return cands
 
 
 def route(nodes, edges, choice):
@@ -231,36 +293,51 @@ def route(nodes, edges, choice):
         pa, pb = choice[(e["id"], "a")], choice[(e["id"], "b")]
         p1, n1 = (pa[0], pa[1]), (pa[2], pa[3])
         p2, n2 = (pb[0], pb[1]), (pb[2], pb[3])
-        skip = {e["a"], e["b"]}
-        best, blocked = None, True
-        # 1. the tight joins the router has always used
-        for stub in (STUB, STUB * 2, STUB * 3, STUB * 5):
+        valid = []
+        fallback = None
+        # 1. tight joins: try standard stub first, then smaller stubs for close boxes,
+        #    and larger stubs to clear nearby edges. Never cross ANY box (including a/b)
+        #    and never reverse out of a port.
+        for stub in (STUB, 0.10, STUB * 2, STUB * 3):
             a = (p1[0] + n1[0] * stub, p1[1] + n1[1] * stub)
             b = (p2[0] + n2[0] * stub, p2[1] + n2[1] * stub)
             for shift in (0.0, 0.3, -0.3, 0.6, -0.6, 1.0, -1.0):
                 path = _clean([p1, a] + _join(a, n1, b, n2, shift)[1:-1] + [b, p2])
-                if not _crosses(path, boxes, skip):
-                    best, blocked = path, False
-                    break
-                if best is None:
-                    best = path
-            if not blocked:
+                if fallback is None:
+                    fallback = path
+                if _dir_ok(path, n1, n2) and not _crosses(path, boxes, set()):
+                    valid.append(path)
+            if valid:
                 break
-        # 2. lanes just outside the boxes: this is what actually gets a connector
-        #    around a shape instead of through it
-        if blocked:
-            xs, ys = _lanes(boxes, skip, p1, p2)
-            cands = []
-            for lane in sorted(xs, key=lambda v: abs(v - (p1[0] + p2[0]) / 2.0)):
-                cands.append(_via_lane(p1, n1, p2, n2, lane, True))
-            for lane in sorted(ys, key=lambda v: abs(v - (p1[1] + p2[1]) / 2.0)):
-                cands.append(_via_lane(p1, n1, p2, n2, lane, False))
-            for path in cands:
-                if not _crosses(path, boxes, skip):
-                    best, blocked = path, False
+        # 2. lane detours around boxes (including a and b themselves) when tight joins
+        #    would reverse or cut through a shape.
+        if not valid:
+            xs, ys = _lanes(boxes, p1, p2)
+            for stub in (STUB, 0.12):
+                a = (p1[0] + n1[0] * stub, p1[1] + n1[1] * stub)
+                b = (p2[0] + n2[0] * stub, p2[1] + n2[1] * stub)
+                for path in _detour_candidates(p1, a, n1, p2, b, n2, xs, ys):
+                    if _dir_ok(path, n1, n2) and not _crosses(path, boxes, set()):
+                        valid.append(path)
+                if valid:
                     break
-        if best is None:
-            best = _clean([p1, p2])
+        if valid:
+            best = min(valid, key=_path_cost)
+            blocked = False
+        else:
+            # Last resort: allow skipping a/b if completely boxed in, still prefer _dir_ok
+            skip = {e["a"], e["b"]}
+            a = (p1[0] + n1[0] * STUB, p1[1] + n1[1] * STUB)
+            b = (p2[0] + n2[0] * STUB, p2[1] + n2[1] * STUB)
+            xs, ys = _lanes(boxes, p1, p2)
+            soft = [p for p in _detour_candidates(p1, a, n1, p2, b, n2, xs, ys)
+                    if _dir_ok(p, n1, n2) and not _crosses(p, boxes, skip)]
+            if soft:
+                best = min(soft, key=_path_cost)
+                blocked = False
+            else:
+                best = fallback or _clean([p1, p2])
+                blocked = True
         if blocked:
             bad.append({"connector": e["id"], "code": "route-blocked",
                         "message": "找不到不穿框的走线"})

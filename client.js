@@ -116,6 +116,11 @@ window.__ModuleLoader__.load({
       noShapes: '这一页还没有形状',
       selectShape: '在预览或列表里点一个形状来编辑。',
       selectShapeHint: '在画布或左侧列表点选一个形状，这里会显示它的文字、位置、样式和数据。',
+      quickTips: '画布操作',
+      tipSelect: '点选形状编辑文字、位置与样式',
+      tipConnect: '拖图形边上的绿点拉出连线',
+      tipPan: '右键拖动平移，Ctrl+滚轮缩放',
+      tipKeys: 'Del 删除 · Ctrl+Z 撤销 · Ctrl+D 复制',
       properties: '属性',
       inspectorEmpty: '打开图纸后，这里会显示选中形状的属性。',
       text: '文本',
@@ -174,6 +179,7 @@ window.__ModuleLoader__.load({
       shadowY: '下移',
       shadowColor: '阴影色',
       textLayout: '文字排版',
+      horizontalText: '横排',
       verticalText: '竖排文字',
       bullets: '项目符号',
       junction: '汇合点',
@@ -197,13 +203,13 @@ window.__ModuleLoader__.load({
       startDir: '起点方向',
       endDir: '终点方向',
       portStartTip: '起点 · 拖到另一个图形',
-      tipLength: '长 #{len} in',
+      tipLength: '长 {len} in',
       tipFromTo: '起点 #{from} → 终点 #{to}',
       tipNewStart: '新起点',
       tipNewEnd: '新终点',
       tipAltFree: ' (Alt 自由放置)',
-      tipOffsetY: '竖直偏移 #{dy} in',
-      tipOffsetX: '水平偏移 #{dx} in',
+      tipOffsetY: '竖直偏移 {dy} in',
+      tipOffsetX: '水平偏移 {dx} in',
       tipSnap: '[对齐]',
       tipFine: '[精细]',
       connectLabel: '连接线文字',
@@ -263,6 +269,9 @@ window.__ModuleLoader__.load({
       zoomOut: '缩小（Ctrl+滚轮）',
       zoomFit: '适应',
       handTool: '抓手（拖动平移）',
+      dockLink: '连线',
+      dockPan: '移动',
+      dockGrid: '网格',
       toggleTree: '显示/隐藏左侧列表',
       toggleInspector: '显示/隐藏右侧属性',
       floatTip: '打开浮动画布窗口（可拖动、可改大小）',
@@ -336,6 +345,11 @@ window.__ModuleLoader__.load({
       noShapes: 'This page has no shapes yet',
       selectShape: 'Click a shape in the preview or the list to edit it.',
       selectShapeHint: 'Pick a shape on the canvas or in the list to edit its text, position, style and data.',
+      quickTips: 'Canvas tips',
+      tipSelect: 'Click any shape to edit text & style',
+      tipConnect: 'Drag green edge dots to connect',
+      tipPan: 'Right-drag to pan, Ctrl+wheel to zoom',
+      tipKeys: 'Del delete · Ctrl+Z undo · Ctrl+D clone',
       properties: 'Properties',
       inspectorEmpty: 'Open a drawing, then select a shape to edit its properties here.',
       text: 'Text',
@@ -394,6 +408,7 @@ window.__ModuleLoader__.load({
       shadowY: 'Offset Y',
       shadowColor: 'Colour',
       textLayout: 'Text layout',
+      horizontalText: 'Horizontal',
       verticalText: 'Vertical text',
       bullets: 'Bullets',
       junction: 'Junction',
@@ -417,13 +432,13 @@ window.__ModuleLoader__.load({
       startDir: 'Start side',
       endDir: 'End side',
       portStartTip: 'Start point · drag onto another shape',
-      tipLength: 'length #{len} in',
+      tipLength: 'length {len} in',
       tipFromTo: 'start #{from} → end #{to}',
       tipNewStart: 'New start',
       tipNewEnd: 'New end',
       tipAltFree: ' (Alt = free placement)',
-      tipOffsetY: 'vertical offset #{dy} in',
-      tipOffsetX: 'horizontal offset #{dx} in',
+      tipOffsetY: 'vertical offset {dy} in',
+      tipOffsetX: 'horizontal offset {dx} in',
       tipSnap: '[snap]',
       tipFine: '[fine]',
       connectLabel: 'Connector text',
@@ -483,6 +498,9 @@ window.__ModuleLoader__.load({
       zoomOut: 'Zoom out (Ctrl+wheel)',
       zoomFit: 'Fit',
       handTool: 'Hand tool (drag to pan)',
+      dockLink: 'Link',
+      dockPan: 'Pan',
+      dockGrid: 'Grid',
       toggleTree: 'Show or hide the file/shape list',
       toggleInspector: 'Show or hide the inspector',
       floatTip: 'Open the floating Visio canvas (drag and resize)',
@@ -795,8 +813,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         timer.current = setTimeout(() => onCommit(next), 250)
       }
       useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+      const pickerHex = /^#[0-9a-fA-F]{6}$/.test(draft) ? draft : hex
       return h(Field, { label },
-        h('input', { className: 'dshv-swatch', type: 'color', value: draft, onChange: (e) => change(e.target.value) }),
+        h('input', { className: 'dshv-swatch', type: 'color', value: pickerHex, onChange: (e) => change(e.target.value) }),
         h('input', {
           className: 'dshv-input',
           value: draft,
@@ -985,6 +1004,39 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
     }
 
     const LAST_DOC = 'dshv:lastDoc'
+
+    const KIND_PATHS = {
+      rect: h('rect', { x: 2, y: 3, width: 20, height: 10 }),
+      roundrect: h('rect', { x: 2, y: 3, width: 20, height: 10, rx: 2.2, ry: 2.2 }),
+      terminator: h('rect', { x: 2, y: 3, width: 20, height: 10, rx: 5, ry: 5 }),
+      ellipse: h('ellipse', { cx: 12, cy: 8, rx: 10, ry: 5 }),
+      diamond: h('polygon', { points: '12,2.5 22,8 12,13.5 2,8' }),
+      triangle: h('polygon', { points: '12,2.5 21,13.5 3,13.5' }),
+      parallelogram: h('polygon', { points: '2,3 18,3 22,13 6,13' }),
+      trapezoid: h('polygon', { points: '6,3 18,3 22,13 2,13' }),
+      hexagon: h('polygon', { points: '7,3 17,3 22,8 17,13 7,13 2,8' }),
+      chevron: h('polygon', { points: '2,3 18,3 22,8 18,13 2,13 6,8' }),
+      arrow_right: h('polygon', { points: '2,5.5 14,5.5 14,3 22,8 14,13 14,10.5 2,10.5' }),
+      arrow_left: h('polygon', { points: '22,5.5 10,5.5 10,3 2,8 10,13 10,10.5 22,10.5' }),
+      arrow_up: h('polygon', { points: '9,14.5 9,7 6,7 12,1.5 18,7 15,7 15,14.5' }),
+      arrow_down: h('polygon', { points: '9,1.5 9,9 6,9 12,14.5 18,9 15,9 15,1.5' }),
+      text: h('path', { d: 'M6.5 3.5h11M12 3.5v9.5' }),
+      line: h('line', { x1: 4, y1: 13, x2: 20, y2: 3 }),
+    }
+
+    function KindIcon({ kind }) {
+      return h('svg', {
+        width: 22,
+        height: 15,
+        viewBox: '0 0 24 16',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.5,
+        strokeLinejoin: 'round',
+        strokeLinecap: 'round',
+        'aria-hidden': 'true',
+      }, KIND_PATHS[kind] || KIND_PATHS.rect)
+    }
 
     const SHAPE_KINDS = [
       { kind: 'rect', glyph: '\u25AD', zh: '矩形', en: 'Process' },
@@ -1188,7 +1240,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           else if (payload.action === 'delete') setSelected(null)
           return state
         } catch (err) {
-          if (seq === seqRef.current) setError(err instanceof Error ? err.message : String(err))
+          if (seq === seqRef.current && !options.rethrow) setError(err instanceof Error ? err.message : String(err))
+          if (options.rethrow) throw err
           return null
         } finally {
           if (seq === seqRef.current) setBusy(false)
@@ -1349,10 +1402,10 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         store.set(TABS_ACTIVE, entry.path)
       }, [])
 
-      const openFile = useCallback(async (path, page) => {
+      const openFile = useCallback(async (path, page, options = {}) => {
         store.set(LAST_DOC, path)
         setSelected(null)
-        const state = await runOp({ action: 'open', path, page: page ?? 1 })
+        const state = await runOp({ action: 'open', path, page: page ?? 1 }, options)
         if (state) {
           setDoc(state)
           setError('')
@@ -1387,7 +1440,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const switchTab = useCallback(async (path) => {
         if (!path || path === activePath) return
         try {
-          await openFile(path, 1)
+          await openFile(path, 1, { rethrow: true })
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error)
           // A tab can outlive its file (deleted, moved, another folder opened):
@@ -1418,7 +1471,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         let last = ''
         last = store.get(TABS_ACTIVE, '') || store.get(LAST_DOC)
         if (last) {
-          Promise.resolve(openFile(last, 1)).catch(() => {
+          Promise.resolve(openFile(last, 1, { rethrow: true })).catch(() => {
             // The remembered file was moved or deleted: forget the tab as well as
             // the path, so the panel does not come back pointing at nothing.
             store.drop(LAST_DOC)
@@ -1558,8 +1611,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           runOp({ ...base, x: pageW / 2 - 1, y: pageH / 2, w: 2, h: 1.2 }).then(land)
         } else {
           const spot = freeSpot(current, 1.8, 0.9)
-          runOp({ ...base, x: spot.x, y: spot.y, w: 1.8, h: 0.9,
-            text: kind === 'ellipse' ? 'Ellipse' : 'Rectangle' }).then(land)
+          const item = SHAPE_KINDS.find((k) => k.kind === kind)
+          const label = item ? (isZh ? item.zh : item.en) : t('addRect')
+          runOp({ ...base, x: spot.x, y: spot.y, w: 1.8, h: 0.9, text: label }).then(land)
         }
       }, [runOp, t])
 
@@ -1578,9 +1632,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             setError(`${t('validateIssues')}${bad.length} · ${head}`)
           }
         } catch (cause) {
-          setError(messageOf(cause))
+          setError(cause instanceof Error ? cause.message : String(cause))
         }
-      }, [postJson, t])
+      }, [t])
 
       const exportPng = useCallback(async () => {
         const current = docRef.current
@@ -1651,6 +1705,15 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           if (typing) return
           const key = String(event.key || '').toLowerCase()
           const take = () => { event.preventDefault(); event.stopPropagation() }
+          if (createOpen || guideOpen || tourStep >= 0) {
+            if (key === 'escape') {
+              take()
+              if (createOpen) setCreateOpen(false)
+              else if (guideOpen) setGuideOpen(false)
+              else setTourStep(-1)
+            }
+            return
+          }
           if ((event.ctrlKey || event.metaKey) && (key === 'z' || key === 'y')) {
             take()
             // Ctrl+Z undo, Ctrl+Shift+Z / Ctrl+Y redo (both conventions).
@@ -1673,6 +1736,11 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           }
           if (key === 'escape') {
             take()
+            if (toolRef.current !== 'select') {
+              setTool('select')
+              setLinkFrom(null)
+              return
+            }
             setSelected(null)
           }
         }
@@ -1680,7 +1748,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         // bubbling listener loses Ctrl+Z to them before the panel sees it.
         document.addEventListener('keydown', onKey, true)
         return () => document.removeEventListener('keydown', onKey, true)
-      }, [undoTo, removeShape, duplicateSelection])
+      }, [undoTo, removeShape, duplicateSelection, createOpen, guideOpen, tourStep])
 
       const useGuide = useCallback(async (direction) => {
         const current = docRef.current
@@ -1780,12 +1848,23 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         if (item.ports && item.ports.length) return item.ports
         const b = item.bbox
         if (!b) return []
-        return [
-          [b.x, b.y + b.h / 2],
-          [b.x + b.w, b.y + b.h / 2],
-          [b.x + b.w / 2, b.y],
-          [b.x + b.w / 2, b.y + b.h],
+        const cx = b.x + b.w / 2
+        const cy = b.y + b.h / 2
+        const pts = [
+          [b.x, cy],
+          [b.x + b.w, cy],
+          [cx, b.y],
+          [cx, b.y + b.h],
         ]
+        const ang = Number(item.angle) || 0
+        if (!ang) return pts
+        const rad = ang * Math.PI / 180
+        const ca = Math.cos(rad)
+        const sa = Math.sin(rad)
+        return pts.map(([px, py]) => [
+          cx + (px - cx) * ca - (py - cy) * sa,
+          cy + (px - cx) * sa + (py - cy) * ca,
+        ])
       }
 
       const snapEdges = (bbox, shapes, id) => {
@@ -1955,10 +2034,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         }
         const label = drag.isConn && drag.textNode
         if (label) {
-          // dx/dy are screen pixels; svg user space is inches.  Divide by the
-          // on-screen scale so the live preview matches what move_label commits.
+          // drag.dx/dy are already in SVG inches (divided by drag.scale above).
           drag.textNode.setAttribute('transform',
-            `translate(${(drag.dx / drag.scale).toFixed(4)} ${(drag.dy / drag.scale).toFixed(4)})`)
+            `translate(${drag.dx.toFixed(4)} ${drag.dy.toFixed(4)})`)
         } else {
           drag.node.setAttribute('transform',
             `translate(${(drag.base.x + drag.dx).toFixed(4)} ${(drag.base.y + drag.dy).toFixed(4)})`)
@@ -2003,9 +2081,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         if (drag.isConn && drag.textNode) {
           runOp({
             action: 'move_label', path: current.path, page: current.page, shape_id: drag.id,
-            // drag.dy is screen pixels (down positive); TxtPinY is drawing inches
-            // (up positive).  Convert by the on-screen scale and flip the sign here.
-            dx: Math.round(drag.dx * 1000) / 1000, dy: Math.round((-drag.dy / drag.scale) * 1000) / 1000,
+            // drag.dx/dy are already in drawing inches; flip y for Visio upward coords.
+            dx: Math.round(drag.dx * 1000) / 1000, dy: Math.round(-drag.dy * 1000) / 1000,
           }).then((saved) => {
             if (drag.textNode) drag.textNode.removeAttribute('transform')
             return saved
@@ -2115,6 +2192,20 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           return
         }
         if (event.button !== 0) return
+        const listenDrag = (move, cleanup, commit) => {
+          const stop = (e) => {
+            window.removeEventListener('pointermove', move)
+            window.removeEventListener('pointerup', stop)
+            window.removeEventListener('pointercancel', stop)
+            window.removeEventListener('blur', stop)
+            if (cleanup) cleanup()
+            if (commit && e && e.type === 'pointerup') commit(e)
+          }
+          window.addEventListener('pointermove', move)
+          window.addEventListener('pointerup', stop)
+          window.addEventListener('pointercancel', stop)
+          window.addEventListener('blur', stop)
+        }
         if (tool === 'hand') {
           const wrap = canvasBox.current
           if (!wrap) return
@@ -2126,13 +2217,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             wrap.scrollLeft = pan.left - (e.clientX - pan.x)
             wrap.scrollTop = pan.top - (e.clientY - pan.y)
           }
-          const up = () => {
-            panRef.current = null
-            window.removeEventListener('pointermove', move)
-            window.removeEventListener('pointerup', up)
-          }
-          window.addEventListener('pointermove', move)
-          window.addEventListener('pointerup', up)
+          listenDrag(move, () => { panRef.current = null })
           return
         }
         const sheetOf = (current, svgEl, cx, cy) => {
@@ -2249,19 +2334,16 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               tip.textContent = `${box.w.toFixed(2)} × ${box.h.toFixed(2)} in`
             }
           }
-          const up = () => {
-            window.removeEventListener('pointermove', move)
-            window.removeEventListener('pointerup', up)
+          listenDrag(move, () => {
             const el = svgEl.querySelector('#dshv-box-preview')
             if (el) el.remove()
             if (tipRef.current) tipRef.current.style.display = 'none'
+          }, () => {
             if (Math.abs(box.w - b0.w) < 0.005 && Math.abs(box.h - b0.h) < 0.005) return
             runOp({ action: 'move', path: current.path, page: current.page, shape_id: id,
               x: box.x, y: box.y, w: box.w, h: box.h })
               .then((state) => { if (state) setDoc(state) })
-          }
-          window.addEventListener('pointermove', move)
-          window.addEventListener('pointerup', up)
+          })
           return
         }
         // ---- rotate a shape ---------------------------------------------------
@@ -2300,16 +2382,13 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               tip.textContent = `${deg.toFixed(1)}°`
             }
           }
-          const up = () => {
-            window.removeEventListener('pointermove', move)
-            window.removeEventListener('pointerup', up)
+          listenDrag(move, () => {
             if (tipRef.current) tipRef.current.style.display = 'none'
+          }, () => {
             if (Math.abs(deg - base0) < 0.2) return
             runOp({ action: 'move', path: current.path, page: current.page, shape_id: id, angle: deg })
               .then((state) => { if (state) setDoc(state) })
-          }
-          window.addEventListener('pointermove', move)
-          window.addEventListener('pointerup', up)
+          })
           return
         }
         if (tool === 'line') {
@@ -2341,21 +2420,18 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               tip.textContent = `${to.x.toFixed(2)}, ${to.y.toFixed(2)}  ${t('tipLength', { len })}`
             }
           }
-          const up = () => {
-            window.removeEventListener('pointermove', move)
-            window.removeEventListener('pointerup', up)
+          listenDrag(move, () => {
             const el = svgEl.querySelector('#dshv-line-preview')
             if (el) el.remove()
             if (tipRef.current) tipRef.current.style.display = 'none'
+          }, () => {
             if (Math.hypot(to.x - from.x, to.y - from.y) < 0.1) { setTool('select'); return }
             runOp({ action: 'add_line', path: current.path, page: current.page,
               start: [from.x, from.y], end: [to.x, to.y] })
               .then((state) => { if (state) setDoc(state) })
             setTool('select')
             setNotice(t('lineDrawn'))
-          }
-          window.addEventListener('pointermove', move)
-          window.addEventListener('pointerup', up)
+          })
           return
         }
         // ---- drag from a connection dot to another shape ----------------------
@@ -2409,13 +2485,12 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                 : t('connectHint')
             }
           }
-          const up = (e) => {
-            window.removeEventListener('pointermove', move)
-            window.removeEventListener('pointerup', up)
+          listenDrag(move, () => {
             const el = svgEl.querySelector('#dshv-line-preview')
             if (el) el.remove()
             svgEl.querySelectorAll('[data-shape-id]').forEach((n) => n.classList.remove('dshv-dropTarget'))
             if (tipRef.current) tipRef.current.style.display = 'none'
+          }, (e) => {
             const under = document.elementFromPoint(e.clientX, e.clientY)
             const node = under && under.closest ? under.closest('[data-shape-id]') : null
             const toId = node && node.getAttribute('data-shape-id')
@@ -2436,9 +2511,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               to_port: bestPort ? [bestPort.p[0], bestPort.p[1]] : undefined })
               .then((state) => { if (state) setDoc(state) })
             setNotice(t('connectedTo', { id: toId }))
-          }
-          window.addEventListener('pointermove', move)
-          window.addEventListener('pointerup', up)
+          })
           return
         }
         // ---- drag one end of a line -------------------------------------------
@@ -2474,21 +2547,18 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               tip.textContent = `${moving.x.toFixed(2)}, ${moving.y.toFixed(2)}`
             }
           }
-          const up = () => {
-            window.removeEventListener('pointermove', move)
-            window.removeEventListener('pointerup', up)
+          listenDrag(move, () => {
             const el = svgEl.querySelector('#dshv-line-preview')
             if (el) el.remove()
             if (tipRef.current) tipRef.current.style.display = 'none'
+          }, () => {
             const a = which === 'start' ? moving : startPt
             const b = which === 'start' ? startPt : moving
             if (Math.hypot(a.x - b.x, a.y - b.y) < 0.05) return
             runOp({ action: 'set_line', path: current.path, page: current.page, shape_id: id,
               start: [a.x, a.y], end: [b.x, b.y] })
               .then((state) => { if (state) setDoc(state) })
-          }
-          window.addEventListener('pointermove', move)
-          window.addEventListener('pointerup', up)
+          })
           return
         }
         const endHandle = event.target instanceof Element ? event.target.closest('[data-route-end]') : null
@@ -2505,21 +2575,6 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           const start = { x: event.clientX, y: event.clientY }
           const shapeId = endHandle.getAttribute('data-route-end')
           const which = endHandle.getAttribute('data-end')
-
-          // The engine ships the real Connection points of every shape.  Guessing
-          // four bbox midpoints here made the green drop marker sit somewhere other
-          // than where the end actually landed on shapes with their own ports.
-          const portsOf = (item) => {
-            if (item && item.ports && item.ports.length) return item.ports
-            const b = item && item.bbox
-            if (!b) return []
-            return [
-              [b.x, b.y + b.h / 2],
-              [b.x + b.w, b.y + b.h / 2],
-              [b.x + b.w / 2, b.y],
-              [b.x + b.w / 2, b.y + b.h],
-            ]
-          }
 
           const nearestPort = (wx, wy) => {
             let best = null
@@ -2596,12 +2651,11 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             }
           }
 
-          const up = (e) => {
-            window.removeEventListener('pointermove', move)
-            window.removeEventListener('pointerup', up)
+          listenDrag(move, () => {
             const drop = svgEl.querySelector('#dshv-drop')
             if (drop) drop.remove()
             if (tipRef.current) tipRef.current.style.display = 'none'
+          }, (e) => {
             if (Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) < 3) return
             const world = toSheet(e.clientX, e.clientY)
             const near = nearestPort(world.x, world.y)
@@ -2615,9 +2669,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             // detach its glue, instead of refusing the drag as "no target".
             runOp({ action: 'move_endpoint', path: current.path, page: current.page,
               shape_id: shapeId, end: which, x: world.x, y: world.y })
-          }
-          window.addEventListener('pointermove', move)
-          window.addEventListener('pointerup', up)
+          })
           return
         }
         const band = event.target instanceof Element ? event.target.closest('[data-route-band]') : null
@@ -2654,18 +2706,15 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               tip.textContent = `Δ ${dx.toFixed(2)}, ${dy.toFixed(2)} in`
             }
           }
-          const up = () => {
-            window.removeEventListener('pointermove', move)
-            window.removeEventListener('pointerup', up)
+          listenDrag(move, () => {
             if (tipRef.current) tipRef.current.style.display = 'none'
             if (node) node.removeAttribute('transform')
+          }, () => {
             if (!moved) return
             runOp({ action: 'move', path: current.path, page: current.page, shape_id: id,
               x: b0.x + dx, y: b0.y + dy })
               .then((state) => { if (state) setDoc(state) })
-          }
-          window.addEventListener('pointermove', move)
-          window.addEventListener('pointerup', up)
+          })
           return
         }
         const handle = dot
@@ -2758,11 +2807,10 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               ? (snapped !== null ? `${label}   ${t('tipSnap')}` : label)
               : `${label}   ${t('tipFine')}`
           }
-          const up = (e) => {
-            window.removeEventListener('pointermove', move)
-            window.removeEventListener('pointerup', up)
+          listenDrag(move, () => {
             if (tipRef.current) tipRef.current.style.display = 'none'
             hideGuide(svgEl, 'dshv-conn-snap')
+          }, (e) => {
             const dx = (e.clientX - start.x) / scale
             const dy = (e.clientY - start.y) / scale
             // pick the axis the run itself can move on: horizontal runs slide vertically,
@@ -2773,9 +2821,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             if (Math.abs(delta) < 0.004) return
             runOp({ action: 'move_segment', path: current.path, page: current.page,
               shape_id: shapeId, index: segIndex, delta })
-          }
-          window.addEventListener('pointermove', move)
-          window.addEventListener('pointerup', up)
+          })
           return
         }
         const guide = event.target instanceof Element ? event.target.closest('[data-guide]') : null
@@ -3051,7 +3097,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                     addShape(item.kind)
                   },
                   className: 'dshv-kind' + (item.kind === 'line' && tool === 'line' ? ' on' : ''),
-                }, h('span', { className: 'dshv-kindGlyph' }, item.glyph), h('span', null, isZh ? item.zh : item.en))))),
+                }, h('span', { className: 'dshv-kindGlyph' }, h(KindIcon, { kind: item.kind })), h('span', null, isZh ? item.zh : item.en))))),
             h('div', { className: 'dshv-section' },
               h('button', { type: 'button',
                 className: 'dshv-sectionTitle dshv-fold',
@@ -3112,7 +3158,6 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                   h('div', {
                     className: `dshv-canvasWrap${tool === 'hand' ? ' dshv-hand' : ''}`,
                     ref: canvasBox,
-                    style: { backgroundColor: '#F3F5F8' },
                   },
                     h('div', { className: 'dshv-canvasInner' },
                       h('div', { ref: pageRef, className: 'dshv-page', style: {
@@ -3170,17 +3215,17 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                       className: `dshv-zbtn${tool === 'link' ? ' on' : ''}`,
                       title: t('linkTool'),
                       onClick: () => { setTool((v) => (v === 'link' ? 'select' : 'link')); setLinkFrom(null) },
-                    }, '\u8fde\u7ebf'),
+                    }, t('dockLink')),
                     h('button', { type: 'button',
                       className: `dshv-zbtn${tool === 'hand' ? ' on' : ''}`,
                       title: t('handTool'),
                       onClick: () => setTool((v) => (v === 'hand' ? 'select' : 'hand')),
-                    }, '\u79fb\u52a8'),
+                    }, t('dockPan')),
                     h('button', { type: 'button',
                       className: `dshv-zbtn${showGrid ? ' on' : ''}`,
                       title: t('gridToggle'),
                       onClick: () => setShowGrid((v) => !v),
-                    }, '\u7f51\u683c'))))),
+                    }, t('dockGrid')))))),
 
           h('div', { className: 'dshv-pane dshv-right', style: inspectorOpen && doc ? undefined : { display: 'none' } },
             detail
@@ -3204,10 +3249,22 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               : h('div', { className: 'dshv-inspector dshv-inspectorEmpty' },
                   h('div', { className: 'dshv-paneHead' },
                     h('span', { className: 'dshv-paneTitle' }, t('properties'))),
-                  h('div', { className: 'dshv-empty dshv-emptySide' },
-                    h('div', { className: 'dshv-emptyIcon' }, h(Icon, { size: 20 })),
-                    h('p', null, doc ? t('selectShape') : t('inspectorEmpty')),
-                    doc ? h('div', { className: 'dshv-hint' }, t('selectShapeHint')) : null)))),
+                  h('div', { className: 'dshv-emptySide' },
+                    h('div', { className: 'dshv-emptySideCard' },
+                      h('div', { className: 'dshv-emptyIcon' }, h(Icon, { size: 20 })),
+                      h('div', { className: 'dshv-emptySideTitle' }, doc ? t('selectShape') : t('inspectorEmpty')),
+                      doc ? h('div', { className: 'dshv-hint' }, t('selectShapeHint')) : null),
+                    doc ? h('div', { className: 'dshv-pageMetaCard' },
+                      h('span', { className: 'dshv-pageMetaName' }, doc.pageName || t('page')),
+                      h('span', { className: 'dshv-pageMetaStat' },
+                        `${fmtInches(doc.pageSize.w)} × ${fmtInches(doc.pageSize.h)} in · ${t('shapesCount', { count: doc.shapes.length })}`)) : null,
+                    doc ? h('div', { className: 'dshv-tipsCard' },
+                      h('div', { className: 'dshv-sectionTitle' }, t('quickTips')),
+                      h('ul', { className: 'dshv-tipsList' },
+                        h('li', null, h('span', { className: 'dshv-tipDot' }), t('tipSelect')),
+                        h('li', null, h('span', { className: 'dshv-tipDot' }), t('tipConnect')),
+                        h('li', null, h('span', { className: 'dshv-tipDot' }), t('tipPan')),
+                        h('li', null, h('span', { className: 'dshv-tipDot' }), t('tipKeys')))) : null)))),
 
         h('div', { className: 'dshv-status' },
           busy ? h('span', { className: 'dshv-row' }, h('span', { className: 'dshv-spinner' }), t('busy')) : null,
@@ -3226,7 +3283,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             : null,
           configError ? h('span', { className: 'err' }, configError) : null,
           h('span', { className: 'dshv-grow' }),
-          doc ? h('span', { className: 'dshv-ver', title: t('shortcutHint') }, t('shortcutHint')) : null,
+          doc ? h('span', { className: 'dshv-ver dshv-shortcutHint', title: t('shortcutHint') }, t('shortcutHint')) : null,
           h('span', { className: 'dshv-ver', title: 'client build' }, 'v' + CLIENT_BUILD),
           doc ? h('span', { className: 'dshv-badge' }, t('autosave')) : null),
 
@@ -3455,6 +3512,10 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                   : mode === 'none' ? { FillPattern: 0, FillGradType: 0 }
                   : mode === 'gradient' ? { FillGradType: 1, FillGradAngle: cellNum('FillGradAngle', 45), FillPattern: 1, FillBkgnd: shadeHex(style.fill, 0.7) }
                   : { FillPattern: 4, FillGradType: 0 }) }, t(key)))),
+          fillMode === 'solid'
+            ? h('div', { className: 'dshv-row2' },
+                h(ColorField, { label: t('fill'), value: style.fill, onCommit: (v) => onCommitCell({ FillForegnd: v }) }))
+            : null,
           fillMode === 'gradient'
             ? h('div', { className: 'dshv-row2' },
                 h(ColorField, { label: t('gradientFrom'), value: style.fill, onCommit: (v) => onCommitCell({ FillForegnd: v }) }),
@@ -3465,12 +3526,13 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                     onKeyDown: (e) => { if (e.key === 'Enter') e.currentTarget.blur() } })))
             : null,
           fillMode === 'pattern'
-            ? h('div', { className: 'dshv-col' },
+            ? h('div', { className: 'dshv-row2' },
                 h('div', { className: 'dshv-seg' },
                   ...[['patternH', 2], ['patternV', 3], ['patternD1', 4], ['patternD2', 5], ['patternGrid', 6]].map(([label, value]) =>
                     h('button', { key: 'fp-' + value, type: 'button',
                       className: 'dshv-segBtn' + (fillPattern === value ? ' on' : ''),
-                      onClick: () => onCommitCell({ FillPattern: value }) }, String(label)))),
+                      onClick: () => onCommitCell({ FillPattern: value }) }, t(label)))),
+                h(ColorField, { label: t('fill'), value: style.fill, onCommit: (v) => onCommitCell({ FillForegnd: v }) }),
                 h(ColorField, { label: t('patternBack'), value: detail.cells && detail.cells.FillBkgnd, onCommit: (v) => onCommitCell({ FillBkgnd: v }) }))
             : null,
           h(ColorField, { label: t('line'), value: style.line, onCommit: (v) => onCommitCell({ LineColor: v }) }),
@@ -3535,7 +3597,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           h('div', { className: 'dshv-sectionTitle' }, t('textLayout')),
           h('div', { className: 'dshv-seg' },
             h('button', { type: 'button', className: 'dshv-segBtn' + (textDirection === 0 ? ' on' : ''),
-              onClick: () => onCommitCell({ TextDirection: 0 }) }, '\u6a2a\u6392'),
+              onClick: () => onCommitCell({ TextDirection: 0 }) }, t('horizontalText')),
             h('button', { type: 'button', className: 'dshv-segBtn' + (textDirection !== 0 ? ' on' : ''),
               onClick: () => onCommitCell({ TextDirection: 1 }) }, t('verticalText'))),
           h('label', { className: 'dshv-check' },
@@ -3640,7 +3702,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       }
 
       return h('div', { className: 'dshv-overlayDialog', onMouseDown: (e) => { if (e.target === e.currentTarget) onCancel() } },
-        h('div', { className: 'dshv-dialog' },
+        h('div', { className: 'dshv-dialog', onKeyDown: (e) => { if (e.key === 'Enter' && !busy && folder && e.target.tagName !== 'BUTTON') { e.preventDefault(); submit() } } },
           h('h3', null, t('createTitle')),
           h(Field, { label: t('createName') },
             h('input', { className: 'dshv-input', value: name, onChange: (e) => setName(e.target.value), autoFocus: true })),
@@ -3714,7 +3776,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   border-bottom:1px solid var(--dsw-alias-border-l1)}
 .dshv-title{font-size:13px;font-weight:600;line-height:1.25}
 .dshv-sub{font-size:11px;line-height:1.3;margin-top:1px;color:var(--dsw-alias-label-secondary)}
-.dshv-actions{gap:4px}
+.dshv-actions{gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.dshv-actions::-webkit-scrollbar{display:none}
 .dshv-actions .dshv-sep{width:1px;height:18px;background:var(--dsw-alias-border-l1);margin:0 4px;flex:0 0 1px}
 .dshv-btn{height:28px;padding:0 9px;border-radius:6px;font-size:12px;font-weight:500}
 .dshv-btn.ghost{color:var(--dsw-alias-label-secondary)}
@@ -3770,10 +3833,20 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-emptyActions .dshv-btn{height:30px;padding:0 14px}
 .dshv-emptyFoot{display:flex;align-items:center;gap:8px;margin-top:18px;font-size:10.5px;
   color:var(--dsw-alias-label-secondary);opacity:.8}
-.dshv-emptySide{display:flex;flex-direction:column;justify-content:center;padding:24px 20px;gap:0}
-.dshv-emptySide .dshv-emptyIcon{width:42px;height:42px;border-radius:12px;margin-bottom:12px}
-.dshv-emptySide p{max-width:230px;font-size:12px}
-.dshv-emptySide .dshv-hint{margin-top:6px;max-width:230px}
+.dshv-emptySide{display:flex;flex-direction:column;padding:14px;gap:12px}
+.dshv-emptySideCard{display:flex;flex-direction:column;align-items:center;text-align:center;padding:18px 14px;
+  border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
+.dshv-emptySideCard .dshv-emptyIcon{width:38px;height:38px;border-radius:10px;margin-bottom:10px}
+.dshv-emptySideTitle{font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary);margin-bottom:4px;line-height:1.4}
+.dshv-emptySideCard .dshv-hint{max-width:240px}
+.dshv-pageMetaCard{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;
+  border-radius:8px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);font-size:11.5px}
+.dshv-pageMetaName{font-weight:600;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dshv-pageMetaStat{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dshv-tipsCard{padding:11px 12px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base)}
+.dshv-tipsList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.dshv-tipsList li{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--dsw-alias-label-secondary);line-height:1.4}
+.dshv-tipDot{width:5px;height:5px;border-radius:50%;flex:0 0 5px;background:var(--dshv-accent);opacity:.7}
 
 /* ---- onboarding: a four-step card on first run, re-opened from the "?" ---- */
 .dshv-guide{margin-top:16px;padding:14px 16px;box-sizing:border-box;width:100%;max-width:380px;
@@ -3881,7 +3954,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-subhead{font-size:10px;font-weight:600;letter-spacing:.06em;color:var(--dsw-alias-label-secondary);
   margin:10px 0 5px}
 .dshv-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;padding:2px;border-radius:7px;
-  background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1)}
+  background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);margin-bottom:8px}
+.dshv-row2{margin-top:4px}
 .dshv-segBtn{height:24px;min-width:0;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);
   font:inherit;font-size:10.5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
 .dshv-segBtn:hover{color:var(--dsw-alias-label-primary)}
@@ -3895,6 +3969,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-propList{margin-bottom:2px}
 .dshv-propRow:hover .dshv-propName{color:var(--dsw-alias-label-primary)}
 .dshv-propAdd{display:flex;gap:6px;align-items:center;margin-top:8px}
+.dshv-propAdd .dshv-btn{flex-shrink:0}
+.dshv-status .dshv-ver,.dshv-status .dshv-badge{flex-shrink:0}
+@container (max-width: 720px){ .dshv-status .dshv-shortcutHint{display:none} }
 .dshv-sectionDanger{border-bottom:0}
 .dshv-dangerRow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .dshv-dangerRow .dshv-hint{max-width:165px}
@@ -3938,26 +4015,26 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 /* The toolbar lives in its own row under the canvas instead of floating over the
    page: a floating bar sat on the drawing and could swallow clicks meant for a
    connector handle near the bottom edge. */
-.dshv-dock{flex:0 0 46px;display:flex;align-items:center;justify-content:flex-end;
-  padding:0 14px 8px;background:var(--dsw-alias-bg-layer-2)}
-.dshv-zoom{display:flex;gap:4px;padding:4px;border-radius:9px;
-  background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 4px 14px rgba(0,0,0,.16)}
-.dshv-zbtn{min-width:28px;height:26px;padding:0 7px;border:0;border-radius:var(--dshv-radius-sm);background:transparent;cursor:pointer;
-  color:var(--dsw-alias-label-primary);font-size:12px;font-family:inherit}
-.dshv-zbtn:hover{background:var(--dsw-alias-bg-layer-1)}
-.dshv-zbtn.on{background:var(--dshv-accent-soft);color:var(--dshv-accent);font-weight:600}
+.dshv-dock{flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+  padding:8px 14px 10px;background:var(--dsw-alias-bg-layer-2);border-top:1px solid var(--dsw-alias-border-l1)}
+.dshv-zoom{display:inline-flex;align-items:center;gap:2px;padding:3px 4px;border-radius:10px;
+  background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.dshv-zbtn{min-width:28px;height:26px;padding:0 8px;border:1px solid transparent;border-radius:7px;background:transparent;cursor:pointer;
+  color:var(--dsw-alias-label-primary);font-size:12px;font-weight:500;font-family:inherit;display:inline-flex;align-items:center;justify-content:center}
+.dshv-zbtn:hover{background:var(--dsw-alias-bg-layer-2)}
+.dshv-zbtn.on{background:var(--dshv-accent-soft);color:var(--dsw-accent);border-color:var(--dshv-accent-line);font-weight:600}
 .dshv-zbtn.on:hover{background:var(--dshv-accent-soft)}
 .dshv-zfit{min-width:52px}
 .dshv-kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}
 .dshv-fold{display:flex;align-items:center;gap:5px;width:100%;border:none;background:none;padding:0;cursor:pointer;font-family:inherit;text-align:left}
 .dshv-foldIcon{font-size:9px;color:var(--dsw-alias-label-secondary)}
-.dshv-kind{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:7px;
+.dshv-kind{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-radius:7px;
   border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);cursor:pointer;
   color:var(--dsw-alias-label-secondary);font-size:10.5px;font-family:inherit;line-height:1.1}
 .dshv-kind:hover:not(:disabled){border-color:var(--dshv-accent);color:var(--dsw-alias-label-primary)}
 .dshv-kind:disabled{opacity:.45;cursor:default}
 .dshv-kind.on{border-color:var(--dshv-accent);background:var(--dshv-accent-soft);color:var(--dsw-alias-brand-primary)}
-.dshv-kindGlyph{font-size:15px;line-height:1;color:var(--dsw-alias-label-primary)}
+.dshv-kindGlyph{display:inline-flex;align-items:center;justify-content:center;height:16px;font-size:15px;line-height:1;color:var(--dsw-alias-label-primary)}
 .dshv-dragtip{position:absolute;pointer-events:none;z-index:6;padding:3px 8px;border-radius:6px;
   background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);font-size:11px;
   color:var(--dsw-alias-label-primary);box-shadow:0 2px 8px rgba(0,0,0,.16);white-space:nowrap}
@@ -4058,11 +4135,15 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         const up = () => {
           window.removeEventListener('pointermove', move)
           window.removeEventListener('pointerup', up)
+          window.removeEventListener('pointercancel', up)
+          window.removeEventListener('blur', up)
           if (!start.moved) { setOpen((value) => !value); return }
           store.set(BUBBLE_POS, JSON.stringify(toFraction(start.current)))
         }
         window.addEventListener('pointermove', move)
         window.addEventListener('pointerup', up)
+        window.addEventListener('pointercancel', up)
+        window.addEventListener('blur', up)
       }
 
       const [geom, setGeom] = useState(() => {
@@ -4089,9 +4170,13 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         const up = () => {
           window.removeEventListener('pointermove', move)
           window.removeEventListener('pointerup', up)
+          window.removeEventListener('pointercancel', up)
+          window.removeEventListener('blur', up)
         }
         window.addEventListener('pointermove', move)
         window.addEventListener('pointerup', up)
+        window.addEventListener('pointercancel', up)
+        window.addEventListener('blur', up)
       }
       const [restoreGeom, setRestoreGeom] = useState(null)
       const maximize = () => {
@@ -4099,7 +4184,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         const vh = window.innerHeight || 800
         if (!restoreGeom) {
           setRestoreGeom(geomRef.current)
-          remember({ x: 18, y: 18, w: vw - 36, h: vh - 36 })
+          remember({ x: 18, y: 48, w: vw - 36, h: vh - 66 })
         } else {
           remember(restoreGeom)
           setRestoreGeom(null)
@@ -4149,8 +4234,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       }))
       const startResize = (event) => track(event, (start, e) => ({
         ...start.geom,
-        w: Math.max(460, Math.min(window.innerWidth - 16, start.geom.w + e.clientX - start.x)),
-        h: Math.max(340, Math.min(window.innerHeight - 16, start.geom.h + e.clientY - start.y)),
+        w: Math.max(360, Math.min(window.innerWidth - 16, start.geom.w + e.clientX - start.x)),
+        h: Math.max(280, Math.min(window.innerHeight - 16, start.geom.h + e.clientY - start.y)),
       }))
 
       // Expand towards the side that has room: when the ball sits near the right
@@ -4167,7 +4252,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         h('style', null, CSS_FLOAT),
         h('button', {
           type: 'button',
-          className: 'dshv-fab',
+          className: open ? 'dshv-fab active' : 'dshv-fab',
           'aria-label': t('nav'),
           'aria-expanded': peek ? 'true' : 'false',
           title: t('floatTip'),
@@ -4189,14 +4274,11 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
             gap: '8px',
             padding: peek ? '0 14px' : '0',
             borderRadius: '999px',
-            border: '1px solid var(--dsw-alias-border-l2)',
-            background: 'var(--dsw-alias-bg-layer-1)',
-            color: 'var(--dsw-alias-label-primary)',
             boxShadow: '0 6px 20px rgba(0,0,0,0.22)',
             cursor: 'pointer',
             overflow: 'hidden',
             whiteSpace: 'nowrap',
-            zIndex: 2147482200,
+            zIndex: 2147482000,
             transition: 'width 160ms cubic-bezier(0.2, 0.8, 0.2, 1)',
             touchAction: 'none',
             userSelect: 'none',
