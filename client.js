@@ -4069,7 +4069,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   --dshv-accent:var(--dsw-alias-link, #2563eb);
   --dshv-accent-soft:color-mix(in srgb, var(--dshv-accent) 12%, transparent);
   --dshv-accent-line:color-mix(in srgb, var(--dshv-accent) 35%, transparent)}
-.dshv-docTabs{display:flex;align-items:stretch;gap:2px;padding:0 8px 0 0;overflow-x:auto;flex:0 0 auto;
+.dshv-docTabs{display:flex;align-items:stretch;gap:2px;padding:0;overflow-x:auto;overflow-y:hidden;flex:0 0 auto;
   background:var(--dshv-surface-2);border-bottom:1px solid var(--dshv-border);
   scrollbar-width:thin}
 .dshv-docTab{display:flex;align-items:center;gap:6px;max-width:220px;padding:7px 10px 6px 6px;
