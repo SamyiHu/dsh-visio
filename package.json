@@ -72,6 +72,8 @@
     "test": "python tests/test_engine.py && python tests/test_robustness.py && python tests/test_media.py && python tests/test_effects.py && python tests/test_text_style.py && python tests/test_svg_raster.py && python tests/test_master_geometry.py && python tests/test_group_render.py && python tests/test_text_layout.py && node tests/test_tool_integration.mjs && node tests/test_host_contract.mjs && node tests/test_user_scenarios.mjs && node tests/test_client_render.mjs && node tests/test_client_contract.mjs",
     "check": "node scripts/check.mjs",
     "e2e": "node tests/e2e-panel.mjs --selftest",
-    "e2e:ui": "node tests/e2e-panel.mjs"
+    "e2e:ui": "node tests/e2e-panel.mjs",
+    "eval:agent": "node scripts/eval-agent.mjs",
+    "eval:agent:mock": "node scripts/eval-agent.mjs --mock"
   }
 }
