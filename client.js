@@ -4392,9 +4392,14 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-dragtip{position:absolute;pointer-events:none;z-index:6;padding:3px 8px;border-radius:6px;
   background:var(--dsw-alias-bg-overlay);border:1px solid var(--dshv-border-strong);font-size:11px;
   color:var(--dshv-ink);box-shadow:0 2px 8px rgba(0,0,0,.16);white-space:nowrap}
-.dshv-toggle{width:26px;height:26px;border-radius:6px;border:1px solid var(--dshv-border);background:transparent;
-  color:var(--dshv-ink-2);cursor:pointer;font-size:13px;line-height:1;padding:0}
-.dshv-toggle.on{color:var(--dshv-ink);background:var(--dshv-surface)}
+.dshv-toggle{width:26px;height:26px;border-radius:6px;border:1px solid var(--dshv-border);background:var(--dshv-paper);
+  color:var(--dshv-ink-2);cursor:pointer;font-size:13px;line-height:1;padding:0;
+  transition:background-color .12s ease,border-color .12s ease,color .12s ease}
+.dshv-toggle:hover{background:var(--dshv-surface-2);border-color:var(--dshv-border-strong);color:var(--dshv-ink)}
+/* Active reads as state, not as a different texture: the same white chip with the accent tint */
+.dshv-toggle.on{background:var(--dshv-accent-soft);border-color:var(--dshv-accent-line);color:var(--dshv-accent)}
+.dshv-toggle.on:hover{background:var(--dshv-accent-soft);border-color:var(--dshv-accent)}
+.dshv-toggle:disabled{opacity:.48;cursor:default}
 `
 
     const BUBBLE_POS = 'dsh-visio.bubble.pos.v1'
