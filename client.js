@@ -4069,10 +4069,10 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   --dshv-accent:var(--dsw-alias-link, #2563eb);
   --dshv-accent-soft:color-mix(in srgb, var(--dshv-accent) 12%, transparent);
   --dshv-accent-line:color-mix(in srgb, var(--dshv-accent) 35%, transparent)}
-.dshv-docTabs{display:flex;align-items:stretch;gap:2px;padding:0 8px;overflow-x:auto;flex:0 0 auto;
+.dshv-docTabs{display:flex;align-items:stretch;gap:2px;padding:0 8px 0 14px;overflow-x:auto;flex:0 0 auto;
   background:var(--dshv-surface-2);border-bottom:1px solid var(--dshv-border);
   scrollbar-width:thin}
-.dshv-docTab{display:flex;align-items:center;gap:6px;max-width:220px;padding:7px 8px 6px 12px;
+.dshv-docTab{display:flex;align-items:center;gap:6px;max-width:220px;padding:7px 10px 6px 6px;
   font-size:11.5px;color:var(--dshv-ink-2);cursor:pointer;white-space:nowrap;
   border-bottom:2px solid transparent}
 .dshv-docTab:hover{color:var(--dshv-ink);background:var(--dshv-surface)}
@@ -4353,8 +4353,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   border-radius:0 6px 6px 0;transition:opacity .12s ease}
 .dshv-float:hover .dshv-floatMove{opacity:.6}
 .dshv-floatMove:hover{opacity:1;background:var(--dshv-accent)}
-.dshv-floatGrip{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;
-  background:linear-gradient(135deg, transparent 50%, var(--dshv-border-strong) 50%)}
+.dshv-floatGrip{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;touch-action:none;
+  display:flex;align-items:flex-end;justify-content:flex-end;padding:2px;color:var(--dshv-ink-3)}
+.dshv-floatGrip:hover{color:var(--dshv-ink)}
 .dshv-svgHost [data-shape-id]{cursor:move}
 .dshv-svgHost .dshv-portDot:hover{fill:#1B4F8F;r:.095}
 .dshv-svgHost [data-shape-id].dshv-dropTarget>*:first-child{stroke:var(--dshv-accent);stroke-width:.028}
@@ -4679,7 +4680,11 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               h('div', { className: 'dshv-floatBody' }, h(VisioPanel, props)),
               h('div', { className: 'dshv-floatMove', title: t('floatMove'), onPointerDown: startDrag },
                 '\u22ee\u22ee'),
-              h('div', { className: 'dshv-floatGrip', onPointerDown: startResize }))
+              h('div', { className: 'dshv-floatGrip', onPointerDown: startResize },
+            h('svg', { width: 12, height: 12, viewBox: '0 0 12 12', fill: 'none', stroke: 'currentColor',
+              strokeWidth: 1.3, strokeLinecap: 'round', 'aria-hidden': 'true' },
+              h('path', { d: 'M11 4.4 4.4 11' }),
+              h('path', { d: 'M11 8.4 8.4 11' }))))
           : null)
     }
 
