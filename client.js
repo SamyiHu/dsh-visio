@@ -4052,8 +4052,10 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 /* DSH's brand primary is a NEUTRAL (near-black in light mode, near-white in
    dark), so anything that should stay blue must use the link token.  One local
    alias keeps that decision in a single place. */
-.dshv-root{position:relative;
-  /* Inherit only paper + ink from DSH; derive the rest so a washed-out host theme cannot flatten the UI */
+.dshv-root{position:relative}
+/* Every portal root of the plugin (panel, floating canvas, orb, tour, dialogs) needs the same
+   derived tokens: they are position:fixed siblings, not children of .dshv-root. */
+.dshv-root,.dshv-float,.dshv-fab,.dshv-overlayDialog,.dshv-tour{/* Inherit only paper + ink from DSH; derive the rest so a washed-out host theme cannot flatten the UI */
   --dshv-paper:var(--dsw-alias-bg-base, #ffffff);
   --dshv-surface:var(--dsw-alias-bg-layer-1, #ffffff);
   --dshv-ink:var(--dsw-alias-label-primary, #18181b);

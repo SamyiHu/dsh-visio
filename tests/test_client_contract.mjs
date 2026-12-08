@@ -126,6 +126,11 @@ check('host tokens: only paper / surface / primary ink are inherited', () => {
     '--dsw-alias-label-secondary', '--dsw-alias-brand-primary']
   const leaked = banned.filter((token) => source.includes('var(' + token))
   assert(leaked.length === 0, 'still reads washed-out host tokens: ' + leaked.join(', '))
+  // The derived tokens must reach every portal root: the floating canvas, the orb
+  // and the tour are position:fixed siblings, not children of .dshv-root. A token
+  // defined only on .dshv-root leaves them transparent.
+  assert(source.includes('.dshv-root,.dshv-float'),
+    'derived tokens must be declared on the portal roots, not only .dshv-root')
 })
 
 let bad = 0
