@@ -606,6 +606,8 @@ class Vsdx:
 
     def _write_page(self, part: str, root):
         self._route_cache = None
+        self._smap = None
+        self._serial += 1
         self.parts[part] = _tostring(root)
         self._xmlcache[part] = root
         self._dirty.add(part)
@@ -747,17 +749,26 @@ class Vsdx:
         meta = next((sh for sh in self.shapes(page) if sh["id"] == str(shape_id)), None)
         if meta and (meta.get("connector") or meta.get("line")):
             # A 1-D shape has no meaningful Width/Height: translating it rewrites the
-            # endpoints instead, which is what Visio does when you drag a connector.
+            # drawn polyline and endpoints instead, which is what Visio does when you
+            # drag a connector as a whole.
             bbox = meta["bbox"]
             dx = (float(x) - bbox["x"]) if x is not None else 0.0
             dy = (float(y) - bbox["y"]) if y is not None else 0.0
-            try:
-                begin_x = float(cells["BeginX"]) + dx
-                begin_y = float(cells["BeginY"]) + dy
-                end_x = float(cells["EndX"]) + dx
-                end_y = float(cells["EndY"]) + dy
-            except (KeyError, TypeError, ValueError):
-                raise VsdxError("connector %s has no endpoints" % shape_id)
+            drawn = list(self.drawn_points(shape_id, page))
+            is_straight = str(cells.get("ShapeRouteStyle") or "") == "16"
+            if len(drawn) >= 2:
+                shifted = [(px + dx, py + dy) for px, py in drawn]
+                begin_x, begin_y = shifted[0]
+                end_x, end_y = shifted[-1]
+            else:
+                shifted = []
+                try:
+                    begin_x = float(cells["BeginX"]) + dx
+                    begin_y = float(cells["BeginY"]) + dy
+                    end_x = float(cells["EndX"]) + dx
+                    end_y = float(cells["EndY"]) + dy
+                except (KeyError, TypeError, ValueError):
+                    raise VsdxError("connector %s has no endpoints" % shape_id)
             # Dragging the line itself means "put it here": keeping the glue would
             # make the router snap it back and the line would jump across the page.
             part, root = self._page_root(page)
@@ -770,12 +781,21 @@ class Vsdx:
                         dropped = True
             if dropped:
                 self._write_page(part, root)
-            return self.set_cells(shape_id, {
+            w = abs(end_x - begin_x)
+            h = abs(end_y - begin_y)
+            res = self.set_cells(shape_id, {
                 "BeginX": round(begin_x, 6), "BeginY": round(begin_y, 6),
                 "EndX": round(end_x, 6), "EndY": round(end_y, 6),
                 "PinX": round((begin_x + end_x) / 2.0, 6),
                 "PinY": round((begin_y + end_y) / 2.0, 6),
-            }, page)
+                "Width": round(w, 6), "Height": round(h, 6),
+                "LocPinX": round(w / 2.0, 6), "LocPinY": round(h / 2.0, 6),
+            }, page, replace_formula=True)
+            if not is_straight and len(shifted) >= 2 and (
+                    abs(shifted[0][0] - shifted[-1][0]) >= 1e-4
+                    or abs(shifted[0][1] - shifted[-1][1]) >= 1e-4):
+                self.set_route(shape_id, shifted, page)
+            return res
         try:
             cur_w = float(cells.get("Width") or 0.0)
             cur_h = float(cells.get("Height") or 0.0)
@@ -1626,6 +1646,16 @@ class Vsdx:
             cell.set("V", str(round(value, 6)))
             if "F" in cell.attrib:
                 del cell.attrib["F"]
+        if len(prev_pts) >= 2:
+            ox_pt, oy_pt = prev_pts[-1] if end == "start" else prev_pts[0]
+            for name, value in ((other_prefix + "X", ox_pt), (other_prefix + "Y", oy_pt)):
+                cell = _cell(target, name)
+                if cell is None:
+                    cell = ET.SubElement(target, _v("Cell"))
+                    cell.set("N", name)
+                cell.set("V", str(round(float(value), 6)))
+                if "F" in cell.attrib:
+                    del cell.attrib["F"]
         try:
             bx = float(_cellv(target, "BeginX") or 0)
             by = float(_cellv(target, "BeginY") or 0)
@@ -1718,7 +1748,9 @@ class Vsdx:
             raise VsdxError("end must be start or end")
         det = self.shape(shape_id, page)
         c = det["cells"]
+        prev_pts = list(self.drawn_points(shape_id, page))
         prefix = "Begin" if end == "start" else "End"
+        other_prefix = "End" if end == "start" else "Begin"
         target = next((s for s in self.shapes(page) if s["id"] == str(to_id)), None)
         if target is None:
             raise VsdxError("shape %s not found" % to_id)
@@ -1759,6 +1791,16 @@ class Vsdx:
                 cell.set("V", str(round(float(value), 6)))
                 if "F" in cell.attrib:
                     del cell.attrib["F"]
+            if len(prev_pts) >= 2:
+                ox_pt, oy_pt = prev_pts[-1] if end == "start" else prev_pts[0]
+                for name, value in ((other_prefix + "X", ox_pt), (other_prefix + "Y", oy_pt)):
+                    cell = _cell(sh, name)
+                    if cell is None:
+                        cell = ET.SubElement(sh, _v("Cell"))
+                        cell.set("N", name)
+                    cell.set("V", str(round(float(value), 6)))
+                    if "F" in cell.attrib:
+                        del cell.attrib["F"]
             # A connector with a hand-drawn route must move its end in the polyline
             # as well: otherwise the glue says one thing and the picture another.
             moved = self._move_route_end(sh, end, x, y)
@@ -1772,6 +1814,23 @@ class Vsdx:
                 for sec in list(sh.findall(_v("Section"))):
                     if sec.get("N") == "Geometry":
                         sh.remove(sec)
+                try:
+                    bx = float(_cellv(sh, "BeginX") or 0)
+                    by = float(_cellv(sh, "BeginY") or 0)
+                    ex = float(_cellv(sh, "EndX") or 0)
+                    ey = float(_cellv(sh, "EndY") or 0)
+                except ValueError:
+                    bx = by = ex = ey = 0.0
+                w = abs(ex - bx)
+                h = abs(ey - by)
+                for name, value in (("PinX", (bx + ex) / 2.0), ("PinY", (by + ey) / 2.0),
+                                    ("Width", w), ("Height", h),
+                                    ("LocPinX", w / 2.0), ("LocPinY", h / 2.0)):
+                    cell = _cell(sh, name)
+                    if cell is None:
+                        cell = ET.SubElement(sh, _v("Cell"))
+                        cell.set("N", name)
+                    cell.set("V", str(round(value, 6)))
             break
         self._write_page(part, root)
         return {"ok": True, "shape_id": str(shape_id), "end": str(end), "to": str(to_id)}

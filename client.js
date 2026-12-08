@@ -758,7 +758,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-status{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:5px 46px 5px 14px;border-top:1px solid var(--dshv-border);
   font-size:11px;color:var(--dshv-ink-2);background:var(--dshv-paper);min-height:28px}
 .dshv-root > .dshv-status{padding-right:84px}
-.dshv-floatBody > .dshv-root > .dshv-status{padding-right:14px}
+.dshv-floatBody > .dshv-root > .dshv-status{padding-right:28px}
 .dshv-status .err{color:var(--dsw-alias-state-error-primary)}
 .dshv-status .dshv-statusText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dshv-status .dshv-ver{font-size:10.5px;color:var(--dshv-ink-2);opacity:.75}
@@ -3201,7 +3201,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                       onClick: () => { setMoreOpen(false); runOp({ action: 'normalize', path: doc.path, page: doc.page }) } }, t('fixUnits')) : null)
                 : null),
             h(Btn, { variant: doc ? undefined : 'primary', onClick: () => setCreateOpen(true), disabled: !folder && !config?.defaultFolder }, t('newFile')))),
-        tabs.length
+        tabs.length > 1
           ? h('div', { className: 'dshv-docTabs' },
               tabs.map((tab) => h('div', {
                 key: tab.path,
@@ -4072,9 +4072,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-docTabs{display:flex;align-items:stretch;gap:2px;padding:0;overflow-x:auto;overflow-y:hidden;flex:0 0 auto;
   background:var(--dshv-surface-2);border-bottom:1px solid var(--dshv-border);
   scrollbar-width:thin}
-.dshv-docTab{display:flex;align-items:center;gap:6px;max-width:220px;padding:7px 10px 6px 6px;
+.dshv-docTab{display:flex;align-items:center;gap:6px;max-width:220px;padding:7px 10px 6px 14px;
   font-size:11.5px;color:var(--dshv-ink-2);cursor:pointer;white-space:nowrap;
-  border-bottom:2px solid transparent}
+  border-right:1px solid var(--dshv-border);border-bottom:2px solid transparent}
 .dshv-docTab:hover{color:var(--dshv-ink);background:var(--dshv-surface)}
 .dshv-docTab.active{color:var(--dshv-ink);font-weight:600;background:var(--dshv-surface);
   border-bottom-color:var(--dshv-accent)}
@@ -4083,7 +4083,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;font-size:12px;line-height:1;
   cursor:pointer;padding:0;opacity:.6}
 .dshv-docTabX:hover{opacity:1;background:var(--dshv-surface-2)}
-.dshv-head{height:48px;padding:0 14px;gap:12px;background:var(--dshv-surface);
+.dshv-head{min-height:52px;padding:8px 14px;gap:12px;background:var(--dshv-surface);
   border-bottom:1px solid var(--dshv-border)}
 .dshv-title{font-size:13px;font-weight:600;line-height:1.25}
 .dshv-sub{font-size:11px;line-height:1.3;margin-top:1px;color:var(--dshv-ink-2)}
@@ -4121,9 +4121,18 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   box-shadow:inset 2px 0 0 var(--dshv-accent)}
 .dshv-file.active .dshv-fileMeta{color:var(--dshv-ink-2)}
 .dshv-sectionTitle{font-size:10.5px;letter-spacing:.08em;margin-bottom:8px}
+.dshv-left .dshv-section{padding:10px 14px}
 .dshv-field{margin-bottom:8px}
 .dshv-input{height:27px}
 /* status bar: the error is a dismissible chip, not a red line that never clears */
+.dshv-status{min-height:32px;padding:5px 46px 5px 14px}
+.dshv-status .ok{display:inline-flex;align-items:center;gap:6px;max-width:72%;padding:2px 8px;border-radius:6px;
+  background:color-mix(in srgb, var(--dsw-alias-state-success-primary,#16a34a) 10%, transparent);
+  border:1px solid color-mix(in srgb, var(--dsw-alias-state-success-primary,#16a34a) 26%, transparent);
+  color:var(--dsw-alias-state-success-primary,#16a34a);font-weight:500;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dshv-status .ok::before{content:'';width:6px;height:6px;border-radius:50%;flex:0 0 6px;
+  background:var(--dsw-alias-state-success-primary,#16a34a)}
 .dshv-status .warn{display:inline-flex;align-items:center;gap:6px;max-width:72%;padding:3px 8px;border-radius:6px;
   background:color-mix(in srgb, var(--dsw-alias-state-warn-primary,#B26A00) 10%, transparent);
   border:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary,#B26A00) 28%, transparent);

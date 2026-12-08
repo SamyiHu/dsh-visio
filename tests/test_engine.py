@@ -1257,5 +1257,49 @@ class HistoryDurabilityTests(unittest.TestCase):
         self.assertEqual(state.get("canUndo", 0), 0, "a new drawing inherited an old undo stack")
 
 
+class ConnectorDragStabilityTests(unittest.TestCase):
+    """Whole-connector drag and single-end reglue must not teleport endpoints."""
+
+    def setUp(self):
+        shutil.rmtree(OUT, ignore_errors=True)
+        os.makedirs(OUT, exist_ok=True)
+        self.path = os.path.join(OUT, "conn_drag.vsdx")
+        blank_doc.create(self.path, 11.0, 8.5)
+
+    def test_first_drag_and_reglue_keep_drawn_endpoints(self):
+        doc = Vsdx(self.path)
+        s1 = doc.add_shape(1, 2.0, 4.0, 2.0, 1.0, "A")
+        s2 = doc.add_shape(1, 6.0, 4.0, 2.0, 1.0, "B")
+        doc.save(backup=False)
+        run_bridge({"action": "connect", "path": self.path, "from": s1, "to": s2})
+
+        doc = Vsdx(self.path)
+        cid = next(x for x in doc.shapes(1) if x.get("connector"))["id"]
+        # Moving s2 shifts the routed path while BeginX/EndX stay stale.
+        doc.move_shape(s2, x=7.0, y=5.5)
+        doc.save(backup=False)
+
+        doc = Vsdx(self.path)
+        before_pts = list(doc.drawn_points(cid))
+        conn_bbox = next(s["bbox"] for s in doc.shapes() if s["id"] == cid)
+        doc.move_shape(cid, x=conn_bbox["x"] + 0.5, y=conn_bbox["y"] - 0.3)
+        doc.save(backup=False)
+
+        doc = Vsdx(self.path)
+        after_pts = list(doc.drawn_points(cid))
+        self.assertEqual(len(after_pts), len(before_pts))
+        for (bx, by), (ax, ay) in zip(before_pts, after_pts):
+            self.assertAlmostEqual(ax - bx, 0.5, delta=0.02)
+            self.assertAlmostEqual(ay - by, -0.3, delta=0.02)
+
+        # Regluing the end while start is detached must keep start at after_pts[0].
+        doc.reglue(cid, "end", s2, x=7.0, y=6.0)
+        doc.save(backup=False)
+        doc = Vsdx(self.path)
+        reglue_pts = list(doc.drawn_points(cid))
+        self.assertAlmostEqual(reglue_pts[0][0], after_pts[0][0], delta=0.02)
+        self.assertAlmostEqual(reglue_pts[0][1], after_pts[0][1], delta=0.02)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
