@@ -118,6 +118,16 @@ check('package.json declares the compatibility floors', () => {
     'peer range must use explicit prerelease branches')
 })
 
+check('host tokens: only paper / surface / primary ink are inherited', () => {
+  // A washed-out host theme (very low-alpha borders, near-white layer-2, monochrome
+  // brand-primary) must not flatten this panel: those tokens are derived locally
+  // instead of read from DSH. Only paper, surface and primary ink may come from it.
+  const banned = ['--dsw-alias-border-l1', '--dsw-alias-border-l2', '--dsw-alias-bg-layer-2',
+    '--dsw-alias-label-secondary', '--dsw-alias-brand-primary']
+  const leaked = banned.filter((token) => source.includes('var(' + token))
+  assert(leaked.length === 0, 'still reads washed-out host tokens: ' + leaked.join(', '))
+})
+
 let bad = 0
 for (const [ok, name, message] of results) {
   console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : '  <- ' + message))

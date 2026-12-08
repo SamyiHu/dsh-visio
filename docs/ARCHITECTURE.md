@@ -122,6 +122,28 @@ Agent 侧走同一套 handler：`lib/agent-tool.js` 用 `buildHandlers` 注册 `
 
 强调色、主按钮文字（`--dsw-alias-label-on-color`）、焦点圈（统一 2px accent）都在同一处定义；新增控件先查 token，不够用再加，别写 `#fff`/`12px` 这类散值。
 
+### 宿主主题隔离（重要）
+
+DSH 的浅色主题会把 `--dsw-alias-border-l1/l2` 压到约 4% 透明度、`--dsw-alias-bg-layer-2` 压成近白、
+`--dsw-alias-brand-primary` 变成中性近黑。**直接读这些 token，嵌入面板就会"被洗白"**（分栏线消失、主按钮变黑块）。
+
+所以 `.dshv-root` **只继承三样**，其余全部本地派生：
+
+| 继承 | 派生（`color-mix`） |
+|---|---|
+| `--dshv-paper` ← `--dsw-alias-bg-base` | `--dshv-border` = ink 14% + surface |
+| `--dshv-surface` ← `--dsw-alias-bg-layer-1` | `--dshv-border-strong` = ink 24% + surface |
+| `--dshv-ink` ← `--dsw-alias-label-primary` | `--dshv-surface-2` = ink 6.5% + surface |
+| | `--dshv-sidebar` = ink 3.5% + surface |
+| | `--dshv-ink-2/3` = ink 68% / 46% + paper |
+
+配套约定：
+
+- 主按钮与选中的文件行用 **`--dshv-accent`**（DeepSeek 蓝），不再用 `brand-primary`；
+- 状态栏右侧留 46px 内边距，避开 DSH 自己的右下角浮标；
+- `tests/test_client_contract.mjs` 有一条守卫：`client.js` 里再出现 `var(--dsw-alias-border-*)` / 
+  `bg-layer-2` / `label-secondary` / `brand-primary` 就报错。
+
 ## 开发与测试
 
 ```bash
