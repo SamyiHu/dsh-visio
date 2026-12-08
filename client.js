@@ -4325,7 +4325,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
   --dshv-accent-soft:color-mix(in srgb, var(--dshv-accent) 12%, transparent);
   --dshv-accent-line:color-mix(in srgb, var(--dshv-accent) 35%, transparent)}
 .dshv-fab{pointer-events:auto;position:fixed;z-index:2147482000;display:flex;align-items:center;gap:8px;
-  padding:8px 13px;border-radius:22px;background:var(--dshv-paper);color:var(--dshv-ink);
+  padding:8px 13px;border-radius:22px;background:var(--dshv-paper,#ffffff);color:var(--dshv-ink,#18181b);
   border:1px solid var(--dshv-border-strong);box-shadow:0 4px 16px rgba(15,23,42,.12),0 1px 3px rgba(15,23,42,.08);
   cursor:pointer;font-size:12px;font-weight:600;font-family:inherit;user-select:none;
   transition:width 160ms cubic-bezier(0.2, 0.8, 0.2, 1),border-color 140ms ease,box-shadow 140ms ease,background-color 140ms ease}
@@ -4334,11 +4334,11 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 .dshv-fab .dshv-fabIcon{display:flex;flex:none;color:var(--dshv-accent);transition:color 140ms ease}
 .dshv-fab.active{background:var(--dshv-accent);color:#fff;border-color:transparent;box-shadow:0 8px 24px rgba(65,118,230,.32)}
 .dshv-fab.active .dshv-fabIcon{color:#fff}
-.dshv-float{pointer-events:auto;position:fixed;z-index:2147482100;display:flex;flex-direction:column;background:var(--dshv-paper);
+.dshv-float{pointer-events:auto;position:fixed;z-index:2147482100;display:flex;flex-direction:column;background:var(--dshv-paper,#ffffff);
   border:1px solid var(--dshv-border-strong);border-radius:12px;overflow:hidden;
   box-shadow:0 24px 60px rgba(0,0,0,.26), 0 2px 8px rgba(0,0,0,.12)}
 .dshv-floatBar{height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:space-between;gap:8px;
-  padding:0 6px 0 12px;background:var(--dshv-surface-2);border-bottom:1px solid var(--dshv-border);
+  padding:0 6px 0 12px;background:var(--dshv-surface-2,#f4f5f7);border-bottom:1px solid var(--dshv-border,#e5e7eb);
   cursor:move;user-select:none;touch-action:none}
 .dshv-floatTitle{font-size:12px;font-weight:600;color:var(--dshv-ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .dshv-floatClose{width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--dshv-ink-2);
