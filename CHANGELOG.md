@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.24.15 — 2026-12-13
+
+### Added
+
+- **DSH 0.3.x compatibility**: widened `engines.dsh`, `dsh.engines.dsh`, and `peerDependencies` (`@deepseek-ai/dsh`, `@deepseek-ai/dsh-client-locale`, `@deepseek-ai/dsh-client-ui-theme`) to cover DSH `0.3.x` (`>=0.2.1-rc.1 <0.4.0-0`).
+- **Agent evaluation harness & real-Visio corpus scanner**: added `scripts/eval-agent.mjs` (`npm run eval:agent` / `eval:agent:mock`) for LLM-in-the-loop tool evaluation across 6 Visio tasks with automated `validate`/`audit_full` grading, and `scripts/check_real_visio.py` to test parse, SVG XML validity, PNG rasterization and round-trip saves against Apache POI's real Microsoft Visio `.vsdx` fixtures.
+- **Marketplace icon**: added a dedicated 256×256 raster `docs/icon.png`.
+
+### Changed
+
+- **Modular Python engine**: split the 3,863-line `engine/vsdx_core.py` monolith into six acyclic modules (`vsdx_xml.py`, `vsdx_core.py`, `vsdx_edit.py`, `vsdx_routing.py`, `vsdx_style.py`, `vsdx_svg.py`) while keeping `Vsdx` and all public exports 100% backward-compatible.
+- **Panel & floating window polish**: derived contrast-safe borders and surfaces from host paper/ink tokens across the panel, floating window, and orb; unified header toggle chip styling; aligned the document tab strip (`14px` left gutter, hidden when only 1 drawing is open, removed stray vertical scrollbar); redrew the floating resize grip with extra status-bar clearance; and styled `.ok` status notices as matching status pills.
+
+### Fixed
+
+- **Real Microsoft Visio compatibility**:
+  - Stopped emitting unclosed `<g transform="matrix(...)">` tags in `to_svg()` when skipping grouped 1-D lines or zero-size children (restoring valid SVG XML and PNG export on real Visio files).
+  - Stopped double-converting MS-VSDX metric `PageWidth`/`PageHeight` (`U="MM"` is display-only; `V` is already stored in inches).
+  - Translated real Visio parent-local group child coordinates by `(parent.x, -parent.y)` and fixed innermost-to-outermost ancestor matrix composition order.
+  - Closed the final `Z` stroke edge in `engine/svg_raster.py` so rounded rectangles and closed SVG paths render all four borders in PNG exports.
+- **Connector drag & reglue stability**: `move_shape()` now translates the rendered `drawn_points` polyline and syncs `Begin*/End*/Pin*/Width/Height/LocPin*`; `_write_page()` invalidates `_smap`/`_serial` so sequential edits never double-apply drag offsets; `reglue()` and `move_endpoint()` sync the unmoved end to `drawn_points` so detaching/regluing never teleports the opposite endpoint.
+
 ## 1.24.14 — 2026-12-06
 
 ### Changed

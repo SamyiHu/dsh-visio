@@ -107,13 +107,13 @@ check('CLIENT_BUILD matches package.json version', () => {
 check('package.json declares the compatibility floors', () => {
   const pkg = JSON.parse(readFileSync(join(HERE, '..', 'package.json'), 'utf8'))
   assert(pkg.engines && pkg.engines.node === '>=18', 'engines.node must declare the Node floor')
-  assert(pkg.engines && pkg.engines.dsh === '>=0.2.1-rc.1 <0.3.0-0',
+  assert(pkg.engines && pkg.engines.dsh === '>=0.2.1-rc.1 <0.4.0-0',
     'engines.dsh must declare the DSH host floor')
-  assert(pkg.dsh && pkg.dsh.engines && pkg.dsh.engines.dsh === '>=0.2.1-rc.1 <0.3.0-0',
+  assert(pkg.dsh && pkg.dsh.engines && pkg.dsh.engines.dsh === '>=0.2.1-rc.1 <0.4.0-0',
     'dsh.engines.dsh must declare the DSH host floor')
   const peer = pkg.peerDependencies && pkg.peerDependencies['@deepseek-ai/dsh']
-  assert(peer && /0\.2\.2-rc\.1/.test(peer) && /0\.1\.7-rc\.2/.test(peer),
-    'peerDependencies must explicitly cover the guaranteed 0.2.2-rc.1 and the early 0.1.7-rc.2 prerelease')
+  assert(peer && /0\.2\.2-rc\.1/.test(peer) && /0\.1\.7-rc\.2/.test(peer) && /0\.3\.0/.test(peer),
+    'peerDependencies must explicitly cover 0.1.7-rc.2, 0.2.2-rc.1 and 0.3.x')
   assert(peer && peer.includes('||'),
     'peer range must use explicit prerelease branches')
 })
