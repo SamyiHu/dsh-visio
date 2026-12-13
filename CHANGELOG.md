@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.24.16 — 2026-12-13
+
+### Added
+
+- **Smart Python auto-discovery**: `lib/bridge.js` now probes real Python 3.9+ executables across `~/.dsh/visio-python`, `python`, `py -3`, `python3`, `%LOCALAPPDATA%\Programs\Python`, `uv`, `C:\Python3*`, Conda and Homebrew/Unix paths, automatically skips the Windows Store stub, and prefers interpreters that already have Pillow installed.
+- **Browser `<canvas>` PNG export fallback & SVG export menu**: when Pillow is not installed (or backend PNG export reports a missing Pillow module), clicking **Export** seamlessly rasterizes the live SVG preview in the browser and downloads a crisp PNG directly; added **Export SVG** to the `⋯` overflow menu.
+- **Interactive Python setup card & optional one-click portable Python**: when no Python 3.9+ is detected, the empty panel shows an inline setup card with platform-specific install commands (`winget` / `brew` / `apt`), a **Re-check** button (`GET /dsh-visio/config?refresh=1`, no DSH restart required), and on Windows an explicit user-triggered **One-click portable Python** button (`POST /dsh-visio/setup-python`) that downloads and verifies the official python.org Windows Embeddable 3.12 package into `~/.dsh/visio-python/`.
+
 ## 1.24.15 — 2026-12-13
 
 ### Added
