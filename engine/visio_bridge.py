@@ -425,8 +425,21 @@ def save_doc(doc, backup: bool) -> None:
 
 # ---- read-only actions ----------------------------------------------------
 
+def _has_pillow() -> bool:
+    try:
+        import PIL  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
 def action_ping(_req):
-    return {"ok": True, "engine": ENGINE_VERSION, "python": sys.version.split()[0]}
+    return {
+        "ok": True,
+        "engine": ENGINE_VERSION,
+        "python": sys.version.split()[0],
+        "pillow": _has_pillow(),
+    }
 
 
 def action_list(req):

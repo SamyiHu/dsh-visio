@@ -262,7 +262,21 @@ window.__ModuleLoader__.load({
       validateClean: '关系检查通过：没有空关系或悬空端点',
       validateIssues: '关系检查：',
       exportPng: '导出 PNG',
+      exportSvg: '导出 SVG',
       exported: '已导出',
+      exportedBrowser: '已通过浏览器导出 PNG（当前未安装 Pillow，已直接下载）',
+      pythonSetupTitle: '需要 Python 3.9+ 运行图纸引擎',
+      pythonSetupBody: '本插件无需安装 Visio 或 Office，但需要本机具备 Python 3.9+。你可以一键安装官方便携版，或手动安装后点击「重新检测」。',
+      pythonInstallBtn: '一键安装便携 Python（约 11 MB）',
+      pythonInstalling: '正在下载并配置便携 Python…',
+      pythonInstallHint: '仅在你点击后才会从 python.org 下载官方精简包并解压到 ~/.dsh/visio-python/。',
+      pythonInstallDone: '便携 Python 已就绪，无需重启即可使用。',
+      pythonRecheck: '重新检测',
+      pythonRechecking: '正在检测…',
+      pythonManualLabel: '或手动安装：',
+      copyCmd: '复制命令',
+      copied: '已复制',
+      pythonDownloadLink: '前往 python.org 下载',
       undo: '撤销',
       redo: '重做',
       undoHint: '撤销上一步 (Ctrl+Z)',
@@ -501,7 +515,21 @@ window.__ModuleLoader__.load({
       validateClean: 'Relationship check passed: no empty links or floating endpoints',
       validateIssues: 'Relationship check: ',
       exportPng: 'Export PNG',
+      exportSvg: 'Export SVG',
       exported: 'Exported',
+      exportedBrowser: 'Exported PNG via browser (Pillow not installed; downloaded directly)',
+      pythonSetupTitle: 'Python 3.9+ is required for the drawing engine',
+      pythonSetupBody: 'No Visio or Office is needed, only Python 3.9+. Install the official portable build in one click, or install Python manually and click Re-check.',
+      pythonInstallBtn: 'One-click portable Python (~11 MB)',
+      pythonInstalling: 'Downloading & setting up portable Python…',
+      pythonInstallHint: 'Only runs when clicked: downloads the official python.org embeddable package into ~/.dsh/visio-python/.',
+      pythonInstallDone: 'Portable Python is ready — no restart needed.',
+      pythonRecheck: 'Re-check',
+      pythonRechecking: 'Checking…',
+      pythonManualLabel: 'Or install manually:',
+      copyCmd: 'Copy',
+      copied: 'Copied',
+      pythonDownloadLink: 'Download from python.org',
       undo: 'Undo',
       redo: 'Redo',
       undoHint: 'Undo last step (Ctrl+Z)',
@@ -1223,6 +1251,9 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
       const [hoveredId, setHoveredId] = useState(null)
       const [showIds, setShowIds] = useState(false)
       const [shapeFilter, setShapeFilter] = useState('')
+      const [pythonSetupBusy, setPythonSetupBusy] = useState(false)
+      const [pythonSetupMsg, setPythonSetupMsg] = useState('')
+      const [cmdCopied, setCmdCopied] = useState(false)
       useEffect(() => {
         if (!moreOpen) return undefined
         const close = (e) => {
@@ -1796,9 +1827,79 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
         }
       }, [t])
 
+      const rasterizeSvgInBrowser = useCallback(async (svgMarkup, fileName) => {
+        if (!svgMarkup) throw new Error('No SVG preview available to export.')
+        const parsed = new DOMParser().parseFromString(svgMarkup, 'image/svg+xml')
+        const svgEl = parsed.documentElement
+        const vb = (svgEl.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number)
+        const vbW = (vb.length === 4 && vb[2] > 0) ? vb[2] : (parseFloat(svgEl.getAttribute('width')) || 960) / 96
+        const vbH = (vb.length === 4 && vb[3] > 0) ? vb[3] : (parseFloat(svgEl.getAttribute('height')) || 720) / 96
+        const pxW = Math.max(200, Math.min(4096, Math.round(vbW * 192)))
+        const pxH = Math.max(200, Math.min(4096, Math.round(vbH * 192)))
+        svgEl.setAttribute('width', String(pxW))
+        svgEl.setAttribute('height', String(pxH))
+        const xml = new XMLSerializer().serializeToString(svgEl)
+        const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        try {
+          const img = await new Promise((resolve, reject) => {
+            const el = new Image()
+            el.onload = () => resolve(el)
+            el.onerror = () => reject(new Error('Browser SVG-to-PNG conversion failed.'))
+            el.src = url
+          })
+          const canvas = document.createElement('canvas')
+          canvas.width = pxW
+          canvas.height = pxH
+          const ctx2d = canvas.getContext('2d')
+          ctx2d.fillStyle = '#FFFFFF'
+          ctx2d.fillRect(0, 0, pxW, pxH)
+          ctx2d.drawImage(img, 0, 0, pxW, pxH)
+          const pngBlob = await new Promise((resolve, reject) => {
+            canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG encode failed.'))), 'image/png')
+          })
+          const dlUrl = URL.createObjectURL(pngBlob)
+          const a = document.createElement('a')
+          a.href = dlUrl
+          a.download = fileName
+          document.body.appendChild(a)
+          a.click()
+          a.remove()
+          setTimeout(() => URL.revokeObjectURL(dlUrl), 1000)
+        } finally {
+          URL.revokeObjectURL(url)
+        }
+      }, [])
+
+      const exportSvg = useCallback(async () => {
+        const current = docRef.current
+        if (!current) return
+        try {
+          const result = await postJson(`${ROUTE}/op`, {
+            action: 'export', path: current.path, page: current.page, format: 'svg',
+          })
+          setNotice(`${t('exported')}: ${result.out || result.path || ''}`)
+          setError('')
+        } catch (error) {
+          setError(error instanceof Error ? error.message : String(error))
+        }
+      }, [t])
+
       const exportPng = useCallback(async () => {
         const current = docRef.current
         if (!current) return
+        const pngName = (current.name || 'drawing').replace(/\.(vsdx|vsdm)$/i, '') + '.png'
+        if (config && config.pillowOk === false && current.svg) {
+          try {
+            await rasterizeSvgInBrowser(current.svg, pngName)
+            setNotice(t('exportedBrowser'))
+            setError('')
+            return
+          } catch (fallbackErr) {
+            setError(fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr))
+            return
+          }
+        }
         try {
           const result = await postJson(`${ROUTE}/op`, {
             action: 'export', path: current.path, page: current.page, format: 'png', grid: showGrid,
@@ -1806,9 +1907,62 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
           setNotice(`${t('exported')}: ${result.out || result.path || ''}`)
           setError('')
         } catch (error) {
-          setError(error instanceof Error ? error.message : String(error))
+          const msg = error instanceof Error ? error.message : String(error)
+          if (/pillow|pil|no module named/i.test(msg) && current.svg) {
+            try {
+              await rasterizeSvgInBrowser(current.svg, pngName)
+              setNotice(t('exportedBrowser'))
+              setError('')
+              return
+            } catch { /* fall through to original error */ }
+          }
+          setError(msg)
         }
-      }, [showGrid, t])
+      }, [config, rasterizeSvgInBrowser, showGrid, t])
+
+      const recheckPython = useCallback(async () => {
+        setPythonSetupBusy(true)
+        setPythonSetupMsg('')
+        try {
+          const result = await getJson(`${ROUTE}/config?refresh=1`)
+          setConfig(result)
+          if (result.pythonOk) {
+            setError('')
+            const target = followWorkspace ? (result.workspace || result.defaultFolder) : (folderRef.current || result.defaultFolder)
+            if (target) {
+              setFolderDraft(target)
+              await loadFolder(target)
+            }
+          }
+        } catch (err) {
+          setPythonSetupMsg(err instanceof Error ? err.message : String(err))
+        } finally {
+          setPythonSetupBusy(false)
+        }
+      }, [followWorkspace, loadFolder])
+
+      const installPython = useCallback(async () => {
+        setPythonSetupBusy(true)
+        setPythonSetupMsg('')
+        try {
+          await postJson(`${ROUTE}/setup-python`, {})
+          const result = await getJson(`${ROUTE}/config?refresh=1`)
+          setConfig(result)
+          if (result.pythonOk) {
+            setNotice(t('pythonInstallDone'))
+            setError('')
+            const target = followWorkspace ? (result.workspace || result.defaultFolder) : (folderRef.current || result.defaultFolder)
+            if (target) {
+              setFolderDraft(target)
+              await loadFolder(target)
+            }
+          }
+        } catch (err) {
+          setPythonSetupMsg(err instanceof Error ? err.message : String(err))
+        } finally {
+          setPythonSetupBusy(false)
+        }
+      }, [followWorkspace, loadFolder, t])
 
       const loadStencil = useCallback(async () => {
         const file = stencilPath.trim()
@@ -3196,6 +3350,8 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                     h('button', { type: 'button', className: 'dshv-moreItem', disabled: !folder,
                       onClick: () => { setMoreOpen(false); loadFolder(folder || folderDraft) } }, t('refresh')),
                     doc ? h('button', { type: 'button', className: 'dshv-moreItem',
+                      onClick: () => { setMoreOpen(false); exportSvg() } }, t('exportSvg')) : null,
+                    doc ? h('button', { type: 'button', className: 'dshv-moreItem',
                       onClick: () => { setMoreOpen(false); audit() } }, t('validate')) : null,
                     doc ? h('button', { type: 'button', className: 'dshv-moreItem', title: t('fixUnitsTip'),
                       onClick: () => { setMoreOpen(false); runOp({ action: 'normalize', path: doc.path, page: doc.page }) } }, t('fixUnits')) : null)
@@ -3366,8 +3522,38 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
               ? h('div', { className: 'dshv-empty' },
                   h('div', { className: 'dshv-emptyCard' },
                     h('div', { className: 'dshv-emptyIcon' }, h(Icon, { size: 28 })),
-                    h('h2', null, t('noDocTitle')),
-                    h('p', null, pythonBroken ? t('pythonMissing') : t('noDocBody')),
+                    h('h2', null, pythonBroken ? t('pythonSetupTitle') : t('noDocTitle')),
+                    h('p', null, pythonBroken ? t('pythonSetupBody') : t('noDocBody')),
+                    pythonBroken
+                      ? (() => {
+                          const installCmd = config?.platform === 'darwin'
+                            ? 'brew install python'
+                            : (config?.platform === 'linux'
+                              ? 'sudo apt install python3'
+                              : 'winget install -e --id Python.Python.3.12')
+                          return h('div', { className: 'dshv-pyCard' },
+                            config?.canAutoInstallPython
+                              ? h('div', { className: 'dshv-pyPrimary' },
+                                  h(Btn, { variant: 'primary', disabled: pythonSetupBusy, onClick: installPython },
+                                    pythonSetupBusy ? t('pythonInstalling') : t('pythonInstallBtn')),
+                                  h('div', { className: 'dshv-hint' }, t('pythonInstallHint')))
+                              : null,
+                            h('div', { className: 'dshv-pyManual' },
+                              h('span', { className: 'dshv-hint' }, t('pythonManualLabel')),
+                              h('div', { className: 'dshv-pyCmdRow' },
+                                h('code', { className: 'dshv-pyCmd' }, installCmd),
+                                h(Btn, { small: true, onClick: () => {
+                                  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(installCmd).catch(() => {})
+                                  setCmdCopied(true)
+                                  setTimeout(() => setCmdCopied(false), 1800)
+                                } }, cmdCopied ? t('copied') : t('copyCmd'))),
+                              h('div', { className: 'dshv-pyLinks' },
+                                h('a', { href: 'https://www.python.org/downloads/', target: '_blank', rel: 'noreferrer', className: 'dshv-linkBtn' }, t('pythonDownloadLink')),
+                                h(Btn, { small: true, variant: 'ghost', disabled: pythonSetupBusy, onClick: recheckPython },
+                                  pythonSetupBusy ? t('pythonRechecking') : t('pythonRecheck')))),
+                            pythonSetupMsg ? h('div', { className: 'dshv-warn' }, pythonSetupMsg) : null)
+                        })()
+                      : null,
                     !guideSeen && !pythonBroken
                       ? h('div', { className: 'dshv-guide' },
                           h('div', { className: 'dshv-guideIntro' }, t('guideIntro')),
@@ -3382,7 +3568,7 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
                             h('button', { type: 'button', className: 'dshv-linkBtn', onClick: dismissGuide }, t('guideDismiss'))))
                       : null,
                     h('div', { className: 'dshv-emptyActions' },
-                      h(Btn, { variant: 'primary', onClick: () => setCreateOpen(true), disabled: !folder && !config?.defaultFolder }, t('newFile')),
+                      h(Btn, { variant: 'primary', onClick: () => setCreateOpen(true), disabled: pythonBroken || (!folder && !config?.defaultFolder) }, t('newFile')),
                       h(Btn, { variant: 'ghost', onClick: chooseFolder }, t('chooseFolder'))),
                     h('div', { className: 'dshv-emptyFoot' },
                       h('span', null, 'VSDX'),
@@ -4229,6 +4415,16 @@ textarea.dshv-input{width:100%;box-sizing:border-box;height:auto;min-height:74px
 /* the floating bar uses the same accent as the panel (it used a darker blue) */
 .dshv-fab{--dshv-accent:var(--dsw-alias-link,#4176E6)}
 .dshv-guideActions{display:flex;align-items:center;gap:12px;margin-top:12px}
+.dshv-pyCard{width:100%;margin-top:12px;padding:12px 14px;border-radius:var(--dshv-radius-md);
+  background:var(--dshv-surface-2);border:1px solid var(--dshv-border);text-align:left;
+  display:flex;flex-direction:column;gap:10px;box-sizing:border-box}
+.dshv-pyPrimary{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.dshv-pyManual{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--dshv-border)}
+.dshv-pyCmdRow{display:flex;align-items:center;gap:6px}
+.dshv-pyCmd{flex:1;min-width:0;padding:4px 8px;border-radius:4px;background:var(--dshv-paper);
+  border:1px solid var(--dshv-border);font:11.5px ui-monospace,Consolas,monospace;color:var(--dshv-ink);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dshv-pyLinks{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
 .dshv-sectionTitleRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .dshv-sectionTitleRow .dshv-linkBtn{margin:0;padding:1px 6px;font-size:10px;font-weight:600;
   text-transform:none;letter-spacing:0;text-decoration:none;white-space:nowrap;

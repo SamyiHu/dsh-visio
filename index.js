@@ -24,10 +24,11 @@ import { fileURLToPath } from 'node:url'
 
 import { buildHandlers } from './lib/actions.js'
 import { agentLinked, notifyAgentToggle, readAgentPref, registerAgentTool, writeAgentPref } from './lib/agent-tool.js'
-import { disposePools, engineFingerprint, pythonOf, runBridge } from './lib/bridge.js'
+import { detectPython, disposePools, engineFingerprint, pythonOf, resetPythonCache, runBridge } from './lib/bridge.js'
 import { formatState } from './lib/format.js'
 import { json, readBody, route, sameOrigin } from './lib/http.js'
 import { defaultFolder, guardRequest, PathStops, rememberPaths, workspaceFolder } from './lib/paths.js'
+import { canAutoInstallPython, installPortablePython } from './lib/python-setup.js'
 import { TOOL_PARAMS, toolParameters } from './lib/schema.js'
 import { BadRequest, messageOf } from './lib/util.js'
 
@@ -51,13 +52,21 @@ export function apply(ctx, config = {}) {
     const stops = new PathStops()
     stops.add(defaultFolder(ctx, config))
     const routes = [
-      route(ctx, `${ROUTE_PREFIX}/config`, ['GET'], async ({ response }) => {
+      route(ctx, `${ROUTE_PREFIX}/config`, ['GET'], async ({ request, response }) => {
+        const rawUrl = String(request?.url || '')
+        if (/[?&]refresh=1\b/.test(rawUrl)) {
+          resetPythonCache()
+          disposePools()
+        }
         const folder = defaultFolder(ctx, config)
         let pythonOk = true
+        let pillowOk = false
         try {
-          await runBridge(config, { action: 'ping' })
+          const ping = await runBridge(config, { action: 'ping' })
+          pillowOk = ping?.pillow === true
         } catch {
           pythonOk = false
+          pillowOk = false
         }
         let folderOk = true
         try {
@@ -74,7 +83,25 @@ export function apply(ctx, config = {}) {
           folderOk,
           python: pythonOf(config),
           pythonOk,
+          pillowOk,
+          canAutoInstallPython: canAutoInstallPython(),
+          platform: process.platform,
           engine: `visio_bridge/${pkg.version}`,
+        })
+      }),
+      route(ctx, `${ROUTE_PREFIX}/setup-python`, ['POST'], async ({ request, response }) => {
+        if (!sameOrigin(request)) {
+          json(response, 403, { ok: false, error: 'Cross-origin request refused.' })
+          return
+        }
+        const installed = await installPortablePython()
+        const ping = await runBridge(config, { action: 'ping' })
+        json(response, 200, {
+          ok: true,
+          python: installed.python,
+          version: installed.version || ping?.python || '',
+          pythonOk: true,
+          pillowOk: ping?.pillow === true,
         })
       }),
       // One route, two methods: the webserver refuses to register the same path
@@ -119,6 +146,7 @@ export function apply(ctx, config = {}) {
 }
 
 export const internals = {
-  engineFingerprint, runBridge, formatState, pythonOf, defaultFolder, disposePools,
+  engineFingerprint, runBridge, formatState, pythonOf, detectPython, resetPythonCache, defaultFolder, disposePools,
+  canAutoInstallPython, installPortablePython,
   toolParameters, buildHandlers, PathStops, guardRequest, rememberPaths, TOOL_PARAMS,
   registerTool: registerAgentTool, agentLinked, notifyAgentToggle }

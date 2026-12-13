@@ -379,6 +379,21 @@ await check('routes: config and op register, and op does a real bridge round tri
   assert(relative.status === 200 && relative.body.name === 'Route contract.vsdx',
     'a relative path must resolve against the default folder')
 
+  assert(typeof configResult.body.pillowOk === 'boolean', 'config must report pillowOk boolean')
+  assert(typeof configResult.body.canAutoInstallPython === 'boolean', 'config must report canAutoInstallPython boolean')
+  assert(typeof configResult.body.platform === 'string' && configResult.body.platform.length > 0, 'config must report platform')
+
+  const setupRoute = routes.find((entry) => entry.path === '/dsh-visio/setup-python')
+  assert(setupRoute, 'setup-python route must register')
+  const setupCross = await invoke(setupRoute, post({}, { origin: 'http://evil.example' }))
+  assert(setupCross.status === 403, 'cross-origin setup-python must be refused')
+
+  const explicit = internals.detectPython({ pythonPath: 'C:/custom/python.exe' })
+  assert(explicit === 'C:/custom/python.exe', 'explicit pythonPath config must bypass auto-detection')
+  internals.resetPythonCache()
+  const detected = internals.detectPython({})
+  assert(typeof detected === 'string' && detected.length > 0, 'detectPython must resolve a non-empty interpreter')
+
   rmSync(out, { recursive: true, force: true })
 })
 
