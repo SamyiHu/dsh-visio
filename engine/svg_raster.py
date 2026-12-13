@@ -447,12 +447,13 @@ class Painter:
                 else:
                     self.draw.polygon(device, fill=fill)
             if stroke is not None:
+                stroke_pts = device + [device[0]] if (closed and device[0] != device[-1]) else device
                 if dash:
                     on = dash[0] * self.scale
                     off = (dash[1] if len(dash) > 1 else dash[0]) * self.scale
-                    self._dashed(device, stroke, width, on, off)
+                    self._dashed(stroke_pts, stroke, width, on, off)
                 else:
-                    self.draw.line(device, fill=stroke, width=width, joint="curve")
+                    self.draw.line(stroke_pts, fill=stroke, width=width, joint="curve")
         if stroke is not None and polylines:
             self._arrow(element, matrix, polylines[-1][0] if len(polylines) == 1 else polylines[-1][0], stroke, width)
 

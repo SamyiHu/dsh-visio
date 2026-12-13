@@ -141,6 +141,74 @@ class GroupRenderTests(unittest.TestCase):
         colours = {turned.getpixel((x, y)) for x in range(0, turned.width, 3) for y in range(0, turned.height, 3)}
         self.assertIn((255, 231, 199), colours, "child fill vanished once the group was rotated")
 
+    def test_zero_height_group_child_does_not_leave_unclosed_g(self):
+        """Real Visio groups often hold 0-height helper children; SVG XML must stay balanced."""
+        path = os.path.join(OUT, "group-zero-child.vsdx")
+        blank_doc.create(path, 8.5, 5.5)
+        doc = Vsdx(path)
+        add_group(doc, 0)
+        part, root = doc._page_root(1)
+        group = next(el for el in root.iter(_v("Shape")) if el.get("ID") == "900")
+        inner = group.find(_v("Shapes"))
+        helper = ET.SubElement(inner, _v("Shape"))
+        helper.set("ID", "903")
+        helper.set("Type", "Shape")
+        helper.set("NameU", "Sheet.903")
+        _cell(helper, "PinX", 1.0)
+        _cell(helper, "PinY", 1.0)
+        _cell(helper, "Width", 1.0)
+        _cell(helper, "Height", 0.0)
+        _cell(helper, "LocPinX", 0.5)
+        _cell(helper, "LocPinY", 0.0)
+        doc._write_page(part, root)
+        svg = doc.to_svg(1, interactive=False)
+        ET.fromstring(svg)  # raises ParseError if any <g> was left unclosed
+
+    def test_local_coord_group_children_translate_to_parent_origin(self):
+        """Real Visio stores group children in 0..W, 0..H local coords; matrix must translate them."""
+        import re as _re
+        path = os.path.join(OUT, "group-local.vsdx")
+        blank_doc.create(path, 11.0, 8.5)
+        doc = Vsdx(path)
+        part, root = doc._page_root(1)
+        shapes = root.find(_v("Shapes"))
+        group = ET.SubElement(shapes, _v("Shape"))
+        group.set("ID", "910")
+        group.set("Type", "Group")
+        group.set("NameU", "Group.910")
+        _cell(group, "PinX", 5.0)
+        _cell(group, "PinY", 4.0)
+        _cell(group, "Width", 2.0)
+        _cell(group, "Height", 1.0)
+        _cell(group, "LocPinX", 1.0)
+        _cell(group, "LocPinY", 0.5)
+        inner = ET.SubElement(group, _v("Shapes"))
+        # Child in parent-local coords: bottom-left (0, 0), center (1.0, 0.5).
+        inner.append(_square(911, 1.0, 0.5, 0.8, "#FFE7C7"))
+        doc._write_page(part, root)
+        svg = doc.to_svg(1, interactive=False)
+        ET.fromstring(svg)
+        matrices = [tuple(float(v) for v in m.groups())
+                    for m in _re.finditer(r"matrix\(([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\.\d]+) ([-\.\d]+)\)", svg)]
+        # Parent bottom-left is (4.0, 3.5) -> SVG translation (+4.0, -3.5)
+        self.assertTrue(any(abs(m[4] - 4.0) < 0.01 and abs(m[5] + 3.5) < 0.01 for m in matrices),
+                        "local-coord child was not translated to parent origin: %r" % (matrices,))
+
+    def test_metric_page_width_unit_does_not_shrink_page(self):
+        """MS-VSDX PageWidth V is already in inches even when U='MM'."""
+        path = os.path.join(OUT, "metric-a4.vsdx")
+        blank_doc.create(path, 11.6929, 8.2677)
+        doc = Vsdx(path)
+        pages_root = doc._xml("visio/pages/pages.xml")
+        for cell in pages_root.iter(_v("Cell")):
+            if cell.get("N") in ("PageWidth", "PageHeight"):
+                cell.set("U", "MM")
+        doc._write_page("visio/pages/pages.xml", pages_root)
+        doc.save(backup=False)
+        reloaded = Vsdx(path)
+        self.assertAlmostEqual(reloaded.pages[0]["width"], 11.6929, places=3)
+        self.assertAlmostEqual(reloaded.pages[0]["height"], 8.2677, places=3)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

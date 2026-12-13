@@ -154,6 +154,17 @@ class UnshapableTextTests(unittest.TestCase):
         ink = sum(1 for value in image.convert("L").getdata() if value < 128)
         self.assertGreater(ink, 20, "the export came out blank: the whole text run was dropped")
 
+    def test_closed_path_strokes_the_closing_segment(self):
+        """A path closed with Z (like a rounded rectangle) must stroke its final closing edge."""
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2" viewBox="0 0 2 2">'
+               '<rect x="0" y="0" width="2" height="2" fill="#FFFFFF"/>'
+               '<path d="M 0.3 0.3 L 1.7 0.3 L 1.7 1.7 L 0.3 1.7 Z" '
+               'fill="none" stroke="#000000" stroke-width="0.04"/></svg>')
+        image = svg_raster.rasterize(svg, scale=100).convert("L")
+        # Left edge (closing segment from (0.3,1.7) back to (0.3,0.3)) passes through (x=30, y=100)
+        left_band = [image.getpixel((x, 100)) for x in range(25, 36)]
+        self.assertLess(min(left_band), 80, "closing Z segment on left edge was not stroked")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

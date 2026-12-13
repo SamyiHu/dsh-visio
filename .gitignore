@@ -13,6 +13,7 @@ _electron-install.log
 
 # Generated test output
 tests/_out/
+tests/_corpus/
 tests/_uicheck.html
 _uicheck.html
 tests/vendor/
